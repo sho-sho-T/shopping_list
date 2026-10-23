@@ -65,7 +65,7 @@
 
 ```sh
 # 例: scripts/bin/register-member <room-name> <email>
-wrangler d1 execute kauka --env production --command "..."
+bunx wrangler d1 execute kauka --env production --command "..."
 ```
 
 - `scripts/bin/register-member` を用意し、ルームが無ければ作成 → `users_app`（`sub` は未設定）作成 → `room_members` 追加 を一括で行う

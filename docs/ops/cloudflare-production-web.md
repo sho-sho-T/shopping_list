@@ -72,9 +72,9 @@ openssl rand -base64 33
 
 ```bash
 cd /workspace/apps/web
-wrangler secret put AUTH_SECRET --env production
-wrangler secret put AUTH_GOOGLE_ID --env production
-wrangler secret put AUTH_GOOGLE_SECRET --env production
+bunx wrangler secret put AUTH_SECRET --env production
+bunx wrangler secret put AUTH_GOOGLE_ID --env production
+bunx wrangler secret put AUTH_GOOGLE_SECRET --env production
 ```
 
 ### 3. Google OAuth を本番用に設定する
@@ -104,7 +104,7 @@ https://<worker-name>.<subdomain>.workers.dev/api/auth/callback/google
 
 ```bash
 cd /workspace/apps/web
-wrangler d1 migrations apply tanstack-start-cloudflare-workers-template --env production --remote
+bunx wrangler d1 migrations apply tanstack-start-cloudflare-workers-template --env production --remote
 ```
 
 使用される migration は以下。
@@ -130,7 +130,7 @@ mise run setup
 mise run deploy
 ```
 
-`mise run deploy` は `apps/web` の deploy script を実行する。内部では `CLOUDFLARE_ENV=production bun run build && wrangler deploy --env production` を使う。
+`mise run deploy` は `apps/web` の deploy script を実行する。内部では `CLOUDFLARE_ENV=production bun run build && bunx wrangler deploy --env production` を使う。
 
 ### 6. 公開 URL を割り当てる
 
