@@ -1,5 +1,5 @@
 {
-  "name": "tanstack-start-cloudflare-workers-template",
+  "name": "kauka",
   "private": true,
   "workspaces": {
     "packages": [
