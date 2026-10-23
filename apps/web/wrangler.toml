@@ -1,4 +1,4 @@
-name = "ts-cf-template"
+name = "kauka"
 main = "./src/server-entry.ts"
 
 compatibility_date = "2026-02-27"
@@ -9,7 +9,7 @@ enabled = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "app-local"
+database_name = "kauka-local"
 database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 preview_database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 migrations_dir = "../../packages/platform/db/d1/src/migrations"
@@ -18,12 +18,12 @@ migrations_dir = "../../packages/platform/db/d1/src/migrations"
 APP_ENV = "local"
 
 [env.production]
-name = "ts-cf-template"
+name = "kauka"
 vars = { APP_ENV = "production" }
 
 [[env.production.d1_databases]]
 binding = "DB"
-database_name = "tanstack-start-cloudflare-workers-template"
+database_name = "kauka"
 database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 preview_database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 migrations_dir = "../../packages/platform/db/d1/src/migrations"
