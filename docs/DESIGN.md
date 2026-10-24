@@ -600,8 +600,32 @@ type PredictionDto = {
 
 - スタイリングは Panda CSS、コンポーネントは Ark UI を使う（既存構成）
 - モバイルファースト。最大幅 600px で中央寄せ
-- 文字サイズ：商品名 18px 以上
-- ライト/ダークは OS 設定に追従
+- 文字サイズ：商品名 17px 以上（太字）
+- ライト/ダークは OS 設定に追従（Panda の semantic tokens を `_osDark` で切り替える）
+- **ブランドカラー**：アプリアイコンのかごの緑（`primary.600` = `#148552`）。購入予測など注意を引きたい箇所はアイコンのきらめきの黄（`accent`）を使う
+- **アイコン**：`lucide-react` を使う。カテゴリーごとのアイコンは `features/shopping/category.tsx` の `CATEGORY_ICONS` に集約する（食品 `Apple`・日用品 `SprayCan`・その他 `Shapes`・未分類 `CircleDashed`）
+- ホームには「あと N 点」と進捗バーを表示し、店内で残りをひと目で把握できるようにする
+- 押下時は `scale(0.97)` 程度に沈ませ、チェック時は対応端末で短く振動させる。`prefers-reduced-motion` ではアニメーションを止める
+
+### 8.8 PWA
+
+- 元画像は `apps/web/assets/brand/`（文字付きロゴ `kauka-logo-original.png`、アイコンのみ `kauka-mark-original.png`）。配信用に縮小したものを `apps/web/public/` に置く
+
+| ファイル                                  | 用途                                                      |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `icons/icon-{192,512}.png`                | manifest（`purpose: any`、透過）                          |
+| `icons/maskable-{192,512}.png`            | manifest（`purpose: maskable`、安全領域内に収めて背景色） |
+| `icons/apple-touch-icon.png`              | iOS のホーム画面（透過不可のため白背景）                  |
+| `favicon.ico` / `icons/favicon-32.png`    | ブラウザのタブ                                            |
+| `brand/kauka-mark.png` / `kauka-logo.png` | ホームのヘッダー、未登録画面、Auth.js のログイン画面      |
+
+- `manifest.webmanifest`：`display: standalone`、ショートカット（購入予測・商品管理）
+- `sw.js`（本番ビルドのみ登録）
+  - 画面（HTML）は常にネットワークから取得し、失敗したときだけ `/offline` の案内ページを返す（ログイン状態やリストを古いまま表示しない）
+  - `/assets/*`（ハッシュ付きビルド成果物）はキャッシュ優先、アイコン類は stale-while-revalidate
+  - API・サーバー関数・WebSocket には関与しない
+- `_headers` で `sw.js` を `no-cache` にし、更新がすぐ反映されるようにする
+- Android Chrome など `beforeinstallprompt` に対応するブラウザでは、設定画面に「ホーム画面に追加」を表示する
 
 ---
 
