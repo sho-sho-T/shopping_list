@@ -1,0 +1,26 @@
+{
+  "name": "@modules/room-read-application",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "oxlint -c .oxlintrc.json src/",
+    "typecheck": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "neverthrow": "catalog:"
+  },
+  "devDependencies": {
+    "@config/oxlint": "workspace:*",
+    "@config/ts": "*"
+  },
+  "peerDependencies": {
+    "@contracts/room-public": "*",
+    "@contracts/room-server": "*",
+    "@contracts/shared-kernel": "*",
+    "@modules/room-read-model": "*"
+  }
+}

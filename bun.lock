@@ -19,22 +19,27 @@
         "@ark-ui/react": "catalog:",
         "@auth/core": "^0.41.1",
         "@auth/d1-adapter": "^1.11.1",
+        "@contracts/room-public": "*",
+        "@contracts/room-server": "*",
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
-        "@contracts/todo-server": "*",
+        "@contracts/shopping-public": "*",
+        "@contracts/shopping-server": "*",
         "@contracts/user-public": "*",
         "@contracts/user-server": "*",
         "@lib/public-logger": "*",
         "@lib/server-di": "*",
+        "@modules/room-infra-d1": "*",
+        "@modules/room-read-application": "*",
+        "@modules/room-read-model": "*",
         "@modules/shared-kernel-read-application": "*",
         "@modules/shared-kernel-read-model": "*",
         "@modules/shared-kernel-write-application": "*",
         "@modules/shared-kernel-write-model": "*",
-        "@modules/todo-infra-d1": "*",
-        "@modules/todo-read-application": "*",
-        "@modules/todo-read-model": "*",
-        "@modules/todo-write-application": "*",
-        "@modules/todo-write-model": "*",
+        "@modules/shopping-infra-d1": "*",
+        "@modules/shopping-read-application": "*",
+        "@modules/shopping-read-model": "*",
+        "@modules/shopping-write-application": "*",
+        "@modules/shopping-write-model": "*",
         "@modules/user-infra-d1": "*",
         "@modules/user-write-application": "*",
         "@modules/user-write-model": "*",
@@ -47,6 +52,7 @@
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "start-authjs": "^1.0.2",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@cloudflare/vite-plugin": "^1.0.0",
@@ -73,6 +79,36 @@
       "name": "@config/ts",
       "version": "0.0.0",
     },
+    "packages/contracts/room/public": {
+      "name": "@contracts/room-public",
+      "version": "0.0.0",
+      "dependencies": {
+        "neverthrow": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@config/oxlint": "workspace:*",
+        "@config/ts": "*",
+      },
+      "peerDependencies": {
+        "@contracts/shared-kernel": "*",
+      },
+    },
+    "packages/contracts/room/server": {
+      "name": "@contracts/room-server",
+      "version": "0.0.0",
+      "dependencies": {
+        "neverthrow": "catalog:",
+      },
+      "devDependencies": {
+        "@config/oxlint": "workspace:*",
+        "@config/ts": "*",
+      },
+      "peerDependencies": {
+        "@contracts/room-public": "*",
+        "@contracts/shared-kernel": "*",
+      },
+    },
     "packages/contracts/shared-kernel": {
       "name": "@contracts/shared-kernel",
       "version": "0.0.0",
@@ -85,8 +121,8 @@
         "@config/ts": "*",
       },
     },
-    "packages/contracts/todo/public": {
-      "name": "@contracts/todo-public",
+    "packages/contracts/shopping/public": {
+      "name": "@contracts/shopping-public",
       "version": "0.0.0",
       "dependencies": {
         "neverthrow": "catalog:",
@@ -101,8 +137,8 @@
         "@contracts/shared-kernel": "*",
       },
     },
-    "packages/contracts/todo/server": {
-      "name": "@contracts/todo-server",
+    "packages/contracts/shopping/server": {
+      "name": "@contracts/shopping-server",
       "version": "0.0.0",
       "dependencies": {
         "neverthrow": "catalog:",
@@ -113,7 +149,7 @@
       },
       "peerDependencies": {
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
+        "@contracts/shopping-public": "*",
       },
     },
     "packages/contracts/user/public": {
@@ -161,6 +197,53 @@
         "@config/oxlint": "workspace:*",
         "@config/ts": "*",
         "vitest": "^4.0.18",
+      },
+    },
+    "packages/modules/room/infra/d1": {
+      "name": "@modules/room-infra-d1",
+      "version": "0.0.0",
+      "dependencies": {
+        "drizzle-orm": "^0.45.1",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20260305.0",
+        "@config/oxlint": "workspace:*",
+        "@config/ts": "*",
+        "vitest": "catalog:",
+        "wrangler": "^4.0.0",
+      },
+      "peerDependencies": {
+        "@contracts/room-public": "*",
+        "@modules/room-read-model": "*",
+        "@platform/db-d1": "*",
+      },
+    },
+    "packages/modules/room/read/application": {
+      "name": "@modules/room-read-application",
+      "version": "0.0.0",
+      "dependencies": {
+        "neverthrow": "catalog:",
+      },
+      "devDependencies": {
+        "@config/oxlint": "workspace:*",
+        "@config/ts": "*",
+      },
+      "peerDependencies": {
+        "@contracts/room-public": "*",
+        "@contracts/room-server": "*",
+        "@contracts/shared-kernel": "*",
+        "@modules/room-read-model": "*",
+      },
+    },
+    "packages/modules/room/read/model": {
+      "name": "@modules/room-read-model",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@config/oxlint": "workspace:*",
+        "@config/ts": "*",
+      },
+      "peerDependencies": {
+        "@contracts/room-public": "*",
       },
     },
     "packages/modules/shared-kernel/read/application": {
@@ -216,8 +299,8 @@
         "@contracts/shared-kernel": "*",
       },
     },
-    "packages/modules/todo/infra/d1": {
-      "name": "@modules/todo-infra-d1",
+    "packages/modules/shopping/infra/d1": {
+      "name": "@modules/shopping-infra-d1",
       "version": "0.0.0",
       "dependencies": {
         "drizzle-orm": "^0.45.1",
@@ -231,14 +314,14 @@
       },
       "peerDependencies": {
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
-        "@modules/todo-read-model": "*",
-        "@modules/todo-write-model": "*",
+        "@contracts/shopping-public": "*",
+        "@modules/shopping-read-model": "*",
+        "@modules/shopping-write-model": "*",
         "@platform/db-d1": "*",
       },
     },
-    "packages/modules/todo/read/application": {
-      "name": "@modules/todo-read-application",
+    "packages/modules/shopping/read/application": {
+      "name": "@modules/shopping-read-application",
       "version": "0.0.0",
       "dependencies": {
         "neverthrow": "catalog:",
@@ -249,25 +332,25 @@
       },
       "peerDependencies": {
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
-        "@contracts/todo-server": "*",
-        "@modules/todo-read-model": "*",
+        "@contracts/shopping-public": "*",
+        "@contracts/shopping-server": "*",
+        "@modules/shopping-read-model": "*",
       },
     },
-    "packages/modules/todo/read/model": {
-      "name": "@modules/todo-read-model",
+    "packages/modules/shopping/read/model": {
+      "name": "@modules/shopping-read-model",
       "version": "0.0.0",
       "devDependencies": {
         "@config/oxlint": "workspace:*",
         "@config/ts": "*",
+        "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@contracts/todo-public": "*",
-        "@modules/shared-kernel-read-model": "*",
+        "@contracts/shopping-public": "*",
       },
     },
-    "packages/modules/todo/write/application": {
-      "name": "@modules/todo-write-application",
+    "packages/modules/shopping/write/application": {
+      "name": "@modules/shopping-write-application",
       "version": "0.0.0",
       "dependencies": {
         "neverthrow": "catalog:",
@@ -276,16 +359,17 @@
       "devDependencies": {
         "@config/oxlint": "workspace:*",
         "@config/ts": "*",
+        "vitest": "catalog:",
       },
       "peerDependencies": {
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
-        "@contracts/todo-server": "*",
-        "@modules/todo-write-model": "*",
+        "@contracts/shopping-public": "*",
+        "@contracts/shopping-server": "*",
+        "@modules/shopping-write-model": "*",
       },
     },
-    "packages/modules/todo/write/model": {
-      "name": "@modules/todo-write-model",
+    "packages/modules/shopping/write/model": {
+      "name": "@modules/shopping-write-model",
       "version": "0.0.0",
       "devDependencies": {
         "@config/oxlint": "workspace:*",
@@ -294,8 +378,7 @@
       },
       "peerDependencies": {
         "@contracts/shared-kernel": "*",
-        "@contracts/todo-public": "*",
-        "@modules/shared-kernel-write-model": "*",
+        "@contracts/shopping-public": "*",
       },
     },
     "packages/modules/user/infra/d1": {
@@ -438,11 +521,15 @@
 
     "@config/ts": ["@config/ts@workspace:packages/config/ts"],
 
+    "@contracts/room-public": ["@contracts/room-public@workspace:packages/contracts/room/public"],
+
+    "@contracts/room-server": ["@contracts/room-server@workspace:packages/contracts/room/server"],
+
     "@contracts/shared-kernel": ["@contracts/shared-kernel@workspace:packages/contracts/shared-kernel"],
 
-    "@contracts/todo-public": ["@contracts/todo-public@workspace:packages/contracts/todo/public"],
+    "@contracts/shopping-public": ["@contracts/shopping-public@workspace:packages/contracts/shopping/public"],
 
-    "@contracts/todo-server": ["@contracts/todo-server@workspace:packages/contracts/todo/server"],
+    "@contracts/shopping-server": ["@contracts/shopping-server@workspace:packages/contracts/shopping/server"],
 
     "@contracts/user-public": ["@contracts/user-public@workspace:packages/contracts/user/public"],
 
@@ -592,6 +679,12 @@
 
     "@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.27.1", "", { "dependencies": { "@hono/node-server": "^1.19.9", "ajv": "^8.17.1", "ajv-formats": "^3.0.1", "content-type": "^1.0.5", "cors": "^2.8.5", "cross-spawn": "^7.0.5", "eventsource": "^3.0.2", "eventsource-parser": "^3.0.0", "express": "^5.2.1", "express-rate-limit": "^8.2.1", "hono": "^4.11.4", "jose": "^6.1.3", "json-schema-typed": "^8.0.2", "pkce-challenge": "^5.0.0", "raw-body": "^3.0.0", "zod": "^3.25 || ^4.0", "zod-to-json-schema": "^3.25.1" }, "peerDependencies": { "@cfworker/json-schema": "^4.1.1" }, "optionalPeers": ["@cfworker/json-schema"] }, "sha512-sr6GbP+4edBwFndLbM60gf07z0FQ79gaExpnsjMGePXqFcSSb7t6iscpjk9DhFhwd+mTEQrzNafGP8/iGGFYaA=="],
 
+    "@modules/room-infra-d1": ["@modules/room-infra-d1@workspace:packages/modules/room/infra/d1"],
+
+    "@modules/room-read-application": ["@modules/room-read-application@workspace:packages/modules/room/read/application"],
+
+    "@modules/room-read-model": ["@modules/room-read-model@workspace:packages/modules/room/read/model"],
+
     "@modules/shared-kernel-read-application": ["@modules/shared-kernel-read-application@workspace:packages/modules/shared-kernel/read/application"],
 
     "@modules/shared-kernel-read-model": ["@modules/shared-kernel-read-model@workspace:packages/modules/shared-kernel/read/model"],
@@ -600,15 +693,15 @@
 
     "@modules/shared-kernel-write-model": ["@modules/shared-kernel-write-model@workspace:packages/modules/shared-kernel/write/model"],
 
-    "@modules/todo-infra-d1": ["@modules/todo-infra-d1@workspace:packages/modules/todo/infra/d1"],
+    "@modules/shopping-infra-d1": ["@modules/shopping-infra-d1@workspace:packages/modules/shopping/infra/d1"],
 
-    "@modules/todo-read-application": ["@modules/todo-read-application@workspace:packages/modules/todo/read/application"],
+    "@modules/shopping-read-application": ["@modules/shopping-read-application@workspace:packages/modules/shopping/read/application"],
 
-    "@modules/todo-read-model": ["@modules/todo-read-model@workspace:packages/modules/todo/read/model"],
+    "@modules/shopping-read-model": ["@modules/shopping-read-model@workspace:packages/modules/shopping/read/model"],
 
-    "@modules/todo-write-application": ["@modules/todo-write-application@workspace:packages/modules/todo/write/application"],
+    "@modules/shopping-write-application": ["@modules/shopping-write-application@workspace:packages/modules/shopping/write/application"],
 
-    "@modules/todo-write-model": ["@modules/todo-write-model@workspace:packages/modules/todo/write/model"],
+    "@modules/shopping-write-model": ["@modules/shopping-write-model@workspace:packages/modules/shopping/write/model"],
 
     "@modules/user-infra-d1": ["@modules/user-infra-d1@workspace:packages/modules/user/infra/d1"],
 

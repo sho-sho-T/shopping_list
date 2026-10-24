@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# ルームにメンバーを事前登録する（ルームが無ければ作成する）。冪等。
+#
+#   register-member [--local|--remote] <room-name> <email> [display-name]
+#
+# 例:
+#   register-member --remote "うちの買い物" me@example.com 太郎
+#   register-member --remote "うちの買い物" partner@example.com 花子
+set -euo pipefail
+
+usage() {
+  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  exit 1
+}
+
+TARGET="--local"
+if [[ "${1:-}" == "--local" || "${1:-}" == "--remote" ]]; then
+  TARGET="$1"
+  shift
+fi
+[[ $# -ge 2 && $# -le 3 ]] || usage
+
+ROOM_NAME="$1"
+EMAIL="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
+DISPLAY_NAME="${3:-${EMAIL%%@*}}"
+
+if [[ ! "$EMAIL" =~ ^[^[:space:]@\'\"]+@[^[:space:]@\'\"]+$ ]]; then
+  echo "invalid email: $EMAIL" >&2
+  exit 1
+fi
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+NOW="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+ROOM_ID="$(cat /proc/sys/kernel/random/uuid)"
+USER_ID="$(cat /proc/sys/kernel/random/uuid)"
+
+# SQL リテラル用に ' を '' にエスケープする
+sql_quote() { printf "'%s'" "${1//\'/\'\'}"; }
+
+Q_ROOM_NAME="$(sql_quote "$ROOM_NAME")"
+Q_EMAIL="$(sql_quote "$EMAIL")"
+Q_NAME="$(sql_quote "$DISPLAY_NAME")"
+
+SQL="
+INSERT INTO rooms (id, name, created_at)
+  SELECT '${ROOM_ID}', ${Q_ROOM_NAME}, '${NOW}'
+  WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE name = ${Q_ROOM_NAME});
+INSERT INTO users_app (id, sub, email, name, version, created_at, updated_at)
+  VALUES ('${USER_ID}', NULL, ${Q_EMAIL}, ${Q_NAME}, 1, '${NOW}', '${NOW}')
+  ON CONFLICT(email) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at;
+INSERT INTO room_members (room_id, user_id, joined_at)
+  SELECT r.id, u.id, '${NOW}'
+  FROM rooms r, users_app u
+  WHERE r.name = ${Q_ROOM_NAME} AND u.email = ${Q_EMAIL}
+  ON CONFLICT(user_id) DO NOTHING;
+SELECT r.name AS room, u.email, u.name FROM room_members m
+  JOIN rooms r ON r.id = m.room_id JOIN users_app u ON u.id = m.user_id
+  WHERE r.name = ${Q_ROOM_NAME};
+"
+
+cd "${PROJECT_ROOT}/apps/web"
+if [[ "$TARGET" == "--remote" ]]; then
+  bunx wrangler d1 execute DB --env production --remote --command "$SQL"
+else
+  CONFIG_PATH="$("${PROJECT_ROOT}/scripts/lib/resolve-wrangler-config.sh")"
+  bunx wrangler d1 execute DB --local --config "$CONFIG_PATH" --command "$SQL"
+fi

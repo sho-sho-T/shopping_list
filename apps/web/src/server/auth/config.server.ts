@@ -1,5 +1,6 @@
 import Google from "@auth/core/providers/google";
 import { D1Adapter } from "@auth/d1-adapter";
+import { RoomQueryType } from "@contracts/room-public";
 import { UserCommandType } from "@contracts/user-public";
 import { logger } from "@lib/public-logger";
 import { env } from "cloudflare:workers";
@@ -13,32 +14,46 @@ import { Tokens } from "../di/tokens.server";
 export const authConfig: StartAuthJSConfig = {
   secret: config.isLocalDev ? "local-dev-dummy-secret" : config.authSecret,
   adapter: D1Adapter(env.DB),
+  // ログイン状態を長く維持する（アクセスがあれば1日ごとに延長される）
+  session: { strategy: "database", maxAge: 180 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   providers: [Google({})],
   callbacks: {
     async signIn({ account, profile }) {
       logger.debug("[AUTH:signIn] called", { provider: account?.provider, email: profile?.email });
       if (!account || !profile?.email) {
-        logger.debug("[AUTH:signIn] skipping EnsureUser (no account or email)");
-        return true;
+        logger.warn("[AUTH:signIn] denied (no account or email)");
+        return false;
       }
-      const sub = account.providerAccountId;
-      const email = profile.email;
       try {
         const scope = createRequestScope(env as Parameters<typeof createRequestScope>[0]);
-        const userCommandBus = scope.resolve(Tokens.userCommandBus);
-        const result = await userCommandBus.execute(
-          { commandType: UserCommandType.EnsureUser, sub, email },
+        // 管理者が事前登録したユーザー（ルームのメンバー）だけがログインできる
+        const member = await scope
+          .resolve(Tokens.roomQueryBus)
+          .execute(
+            { queryType: RoomQueryType.FindMemberByEmail, email: profile.email },
+            { kind: "public" },
+          )
+          .unwrapOr(null);
+        if (!member) {
+          logger.warn("[AUTH:signIn] denied (not registered):", profile.email);
+          return false;
+        }
+        const result = await scope.resolve(Tokens.userCommandBus).execute(
+          {
+            commandType: UserCommandType.EnsureUser,
+            sub: account.providerAccountId,
+            email: profile.email,
+          },
           { kind: "public" },
         );
         if (result.isErr()) {
           logger.error("[AUTH:signIn] EnsureUser failed:", result.error);
-        } else {
-          logger.debug("[AUTH:signIn] EnsureUser succeeded for", email);
         }
+        return true;
       } catch (e) {
-        logger.error("[AUTH:signIn] EnsureUser threw:", e);
+        logger.error("[AUTH:signIn] check threw:", e);
+        return false;
       }
-      return true;
     },
     async redirect({ url, baseUrl }) {
       logger.debug("[AUTH:redirect]", { url, baseUrl });

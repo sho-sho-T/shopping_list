@@ -3,7 +3,8 @@ import type { UserCreatedEvent } from "@contracts/user-public";
 import type { CommandResult } from "@modules/shared-kernel-write-model";
 
 export interface User extends AggregateRoot<string> {
-  readonly sub: string;
+  /** 管理者による事前登録時は null。初回ログイン時に Google の sub を紐づける */
+  readonly sub: string | null;
   readonly email: string;
 }
 
@@ -25,4 +26,8 @@ export function createUser(
     },
   ];
   return { state, events };
+}
+
+export function linkUserSub(user: User, sub: string): User {
+  return { ...user, sub, version: user.version + 1 };
 }

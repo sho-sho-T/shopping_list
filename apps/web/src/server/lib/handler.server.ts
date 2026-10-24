@@ -5,6 +5,7 @@ import type { Container } from "@lib/server-di";
 import type { Result, ResultAsync } from "neverthrow";
 
 import { getContainer, Tokens } from "../di/index.server";
+import type { SessionIdentity } from "../di/tokens.server";
 
 export function unwrap<T>(result: Result<T, AppError>): T {
   if (result.isErr()) {
@@ -13,8 +14,8 @@ export function unwrap<T>(result: Result<T, AppError>): T {
   return result.value;
 }
 
-function updateContainer(userId: string, _container: Container): Context {
-  return createProtectedContext(userId);
+function createContext({ userId, roomId }: SessionIdentity): Context {
+  return createProtectedContext(userId, roomId);
 }
 
 type HandlerArgs<TData> = {
@@ -31,8 +32,8 @@ function createHandler<TData, TResult>(
     const container = await getContainer(context);
     const contextProvider = container.resolve(Tokens.contextProvider);
     return contextProvider().match(
-      (userId) => {
-        const ctx = updateContainer(userId, container);
+      (identity) => {
+        const ctx = createContext(identity);
         return fn({ data, ctx, context, container }).match(
           (result) => result,
           (error) => {
