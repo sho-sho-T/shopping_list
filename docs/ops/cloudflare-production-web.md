@@ -37,7 +37,7 @@ Cloudflare Dashboard で D1 を新規作成する。
 
 推奨:
 
-- DB 名: `tanstack-start-cloudflare-workers-template`
+- DB 名: `kauka`
 
 作成後、以下を控える。
 
@@ -104,21 +104,14 @@ https://<worker-name>.<subdomain>.workers.dev/api/auth/callback/google
 
 ```bash
 cd /workspace/apps/web
-bunx wrangler d1 migrations apply tanstack-start-cloudflare-workers-template --env production --remote
+bunx wrangler d1 migrations apply kauka --env production --remote
 ```
 
-使用される migration は以下。
+`packages/platform/db/d1/src/migrations/` 配下の migration が順に適用される。作成されるテーブルは以下。
 
-- `packages/platform/db/d1/src/migrations/0000_cynical_famine.sql`
-
-この migration で以下のテーブルが作成される。
-
-- `accounts`
-- `sessions`
-- `users`
-- `verification_tokens`
-- `todos`
-- `users_app`
+- Auth.js: `accounts`, `sessions`, `users`, `verification_tokens`
+- ユーザー・ルーム: `users_app`, `rooms`, `room_members`
+- 買い物: `products`, `list_items`, `purchase_records`
 
 ### 5. Worker を本番デプロイする
 
@@ -130,7 +123,9 @@ mise run setup
 mise run deploy
 ```
 
-`mise run deploy` は `apps/web` の deploy script を実行する。内部では `CLOUDFLARE_ENV=production bun run build && bunx wrangler deploy --env production` を使う。
+`mise run deploy` は `apps/web` の deploy script を実行する。ローカル用コピー `apps/web/wrangler.local.toml` が残っていると、ビルドがそちらの設定（古い D1 の ID など）を使ってしまうため、その場合は `WRANGLER_CONFIG=./wrangler.toml` を付けて `apps/web` で `bun run deploy` を実行する。内部では `CLOUDFLARE_ENV=production bun run build && bunx wrangler deploy --env production` を使う。
+
+リアルタイム同期用の Durable Object（`RoomHub`）は、`wrangler.toml` の `[[env.production.migrations]]` に従って初回デプロイ時に自動で作成される。
 
 ### 6. 公開 URL を割り当てる
 
@@ -203,3 +198,33 @@ mise run dev -- --filter web
 - `apps/web/src/server/auth/config.server.ts`
 - `apps/web/src/server-entry.ts`
 - `packages/platform/db/d1/src/migrations/0000_cynical_famine.sql`
+
+## ユーザー（ルームのメンバー）の事前登録
+
+kauka に新規登録画面は無い。ログインできるのは、管理者が事前登録したメールアドレス（Google アカウント）だけで、未登録のアカウントは Google ログイン後に拒否される。
+
+夫婦のように同じルームで使う人は、同じルーム名を指定して1人ずつ登録する。ルームが無ければ作成される。コマンドは何度実行しても安全（再実行すると表示名が更新される）。
+
+```bash
+cd /workspace
+scripts/bin/register-member --remote "うちの買い物" me@example.com 太郎
+scripts/bin/register-member --remote "うちの買い物" partner@example.com 花子
+```
+
+- `--remote` は本番 D1（`--env production`）、`--local` はローカル D1 に登録する（省略時は `--local`）
+- メールアドレスは Google アカウントのものを使う（大文字小文字は区別しない）
+- 1人は1つのルームにだけ所属できる
+- 初回ログイン時に Google アカウントの識別子（`sub`）が自動で紐づく
+
+登録内容の確認:
+
+```bash
+cd /workspace/apps/web
+bunx wrangler d1 execute DB --env production --remote --command \
+  "SELECT r.name AS room, u.email, u.name FROM room_members m JOIN rooms r ON r.id = m.room_id JOIN users_app u ON u.id = m.user_id"
+```
+
+## スマホで使う
+
+- **本番**: 公開 URL をスマホのブラウザで開き、事前登録した Google アカウントでログインする。ログイン状態は 180 日維持される。ホーム画面に追加すると、アプリのように起動できる
+- **ローカル開発（同じネットワーク上のスマホから）**: `mise run dev` で起動すると `Network: http://<PCのIP>:3000/` が表示されるので、スマホで開く。認証バイパスで動作し、設定画面の「操作するユーザーを切り替える」で2人分の操作を試せる（Google の設定が無い場合のみ有効。本番では無効）

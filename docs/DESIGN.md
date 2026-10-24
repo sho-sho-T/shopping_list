@@ -5,7 +5,7 @@
 
 - 仕様書の節番号は `仕様§4.3` のように参照する
 - 【確定：仕様§12-n】と付いた項目は、仕様書の未確定事項について本設計で決定した内容（2026-10-23 確定）
-- 【提案】と付いた項目は、仕様書に記載のない実装上の判断。実装前にレビューで確定させる
+- 【提案】と付いた項目は、仕様書に記載のない実装上の判断。実装済みの内容は「実装メモ」に反映している
 
 ---
 
@@ -55,7 +55,8 @@
 既存の Auth.js（Google プロバイダー + D1 Adapter）を使う。
 
 - **事前登録制**（仕様§2 ユーザー登録）：`signIn` コールバックで、Google アカウントのメールアドレスが事前登録済み（`room_members` に所属がある `users_app`）か確認し、未登録なら `false` を返してログインを拒否する
-  - 現状の `EnsureUser`（ログイン時にユーザーを自動作成）は、「事前登録済みユーザーに `sub` を紐づける」処理に変更する
+  - `EnsureUser` は「事前登録済みユーザーに `sub` を紐づける」処理に変更した（ユーザーの自動作成はしない）
+  - セッションからユーザー・ルームを解決するキーは**メールアドレス**（Auth.js の `users.id` と `users_app.id` は別物のため）。メールアドレスは小文字で保存・比較する
 - **ログイン維持**：DB セッションの `maxAge` を 180 日、`updateAge` を 1 日にする（アクセスがあれば延長され続ける）【提案】
 - **ログアウト**：設定画面から Auth.js の signout を呼び、`/login` へ遷移する
 
@@ -64,12 +65,11 @@
 一般向け登録画面は作らない（仕様§11）。管理者は D1 に対して SQL を実行して登録する。
 
 ```sh
-# 例: scripts/bin/register-member <room-name> <email>
-bunx wrangler d1 execute kauka --env production --command "..."
+scripts/bin/register-member --remote "うちの買い物" me@example.com 太郎
 ```
 
-- `scripts/bin/register-member` を用意し、ルームが無ければ作成 → `users_app`（`sub` は未設定）作成 → `room_members` 追加 を一括で行う
-- `users_app.sub` を nullable にし、初回ログイン時に `sub` を埋める
+- `scripts/bin/register-member [--local|--remote] <room-name> <email> [display-name]` で、ルームが無ければ作成 → `users_app`（`sub` は未設定）作成 → `room_members` 追加 を一括で行う（冪等）。使い方は [ops ドキュメント](./ops/cloudflare-production-web.md) を参照
+- `users_app.sub` を nullable にし、初回ログイン時に `sub` を埋める。表示名用に `users_app.name` を追加した
 
 ### 3.3 ルーム解決と認可
 
@@ -233,6 +233,8 @@ export type ProtectedContext = {
 | `ListPredictions`  | 予測表示条件を満たす商品（§6.3）                                                 | 購入予測、ホーム（件数バッジ） |
 | `GetRoom`          | ルーム名、メンバー一覧                                                           | 設定                           |
 
+> **実装メモ**：クエリバスは結果の型がクエリごとに異なるため、`withQueryMiddleware`（結果型が単一）は使わず、ジェネリックな `execute<TQuery>` として実装した。
+
 候補表示（仕様§5.3）は、`ListProducts` の結果をクライアントに保持し、入力中は**クライアント側で部分一致フィルタ**する（1ルームの商品数は数百件程度の想定で、通信なしに即時表示できる）。
 
 ### 5.3 AddItem の詳細
@@ -312,6 +314,8 @@ UPDATE purchase_records SET cancelled_at = :now
 
 ## 6. データベース設計（D1）
 
+> **実装メモ**：外部キー制約は宣言していない（既存テーブルの方針に合わせ、`users_app` のテーブル再作成を伴うマイグレーションを安全に適用するため）。参照の整合性は、`room_id` を必須とするリポジトリとアプリケーション層で担保する。
+
 `packages/platform/db/d1/src/schema.ts` に追加し、`mise run db:generate` でマイグレーションを生成する。日時はすべて ISO8601 UTC 文字列（既存テーブルと同じ）。
 
 ### 6.1 テーブル
@@ -326,19 +330,19 @@ UPDATE purchase_records SET cancelled_at = :now
 
 #### room_members
 
-| カラム      | 型   | 制約                                                             |
-| ----------- | ---- | ---------------------------------------------------------------- |
-| `room_id`   | text | NOT NULL, FK → rooms.id                                          |
-| `user_id`   | text | NOT NULL, FK → users_app.id, **UNIQUE**（MVP: 1ユーザー1ルーム） |
-| `joined_at` | text | NOT NULL                                                         |
-|             |      | PK (`room_id`, `user_id`)                                        |
+| カラム      | 型   | 制約                                          |
+| ----------- | ---- | --------------------------------------------- |
+| `room_id`   | text | NOT NULL                                      |
+| `user_id`   | text | NOT NULL, **UNIQUE**（MVP: 1ユーザー1ルーム） |
+| `joined_at` | text | NOT NULL                                      |
+|             |      | PK (`room_id`, `user_id`)                     |
 
 #### products
 
 | カラム              | 型      | 制約                                                        |
 | ------------------- | ------- | ----------------------------------------------------------- |
 | `id`                | text    | PK                                                          |
-| `room_id`           | text    | NOT NULL, FK → rooms.id                                     |
+| `room_id`           | text    | NOT NULL                                                    |
 | `name`              | text    | NOT NULL                                                    |
 | `name_key`          | text    | NOT NULL                                                    |
 | `category`          | text    | NOT NULL, CHECK IN ('food','daily','other','uncategorized') |
@@ -357,8 +361,8 @@ UPDATE purchase_records SET cancelled_at = :now
 | カラム       | 型      | 制約                                       |
 | ------------ | ------- | ------------------------------------------ |
 | `id`         | text    | PK                                         |
-| `room_id`    | text    | NOT NULL, FK → rooms.id                    |
-| `product_id` | text    | NULL, FK → products.id                     |
+| `room_id`    | text    | NOT NULL                                   |
+| `product_id` | text    | NULL                                       |
 | `name`       | text    | NOT NULL                                   |
 | `name_key`   | text    | NOT NULL                                   |
 | `quantity`   | integer | NOT NULL DEFAULT 1, CHECK 1..99            |
@@ -381,9 +385,9 @@ UPDATE purchase_records SET cancelled_at = :now
 | カラム         | 型      | 制約                                              |
 | -------------- | ------- | ------------------------------------------------- |
 | `id`           | text    | PK                                                |
-| `room_id`      | text    | NOT NULL, FK → rooms.id                           |
+| `room_id`      | text    | NOT NULL                                          |
 | `list_item_id` | text    | NOT NULL（**FK なし**。クリア後も履歴を残すため） |
-| `product_id`   | text    | NULL, FK → products.id                            |
+| `product_id`   | text    | NULL                                              |
 | `product_name` | text    | NOT NULL                                          |
 | `quantity`     | integer | NOT NULL                                          |
 | `purchased_at` | text    | NOT NULL                                          |
@@ -473,7 +477,7 @@ type PredictionDto = {
 
 ### 7.3 通知の発行
 
-- shopping のコマンドハンドラが発行したドメインイベントを `ShoppingEventBus` で購読し、`RoomNotifier`（apps/web の server 側に実装、DO スタブを呼ぶ）が `RoomHub` へ通知する
+- ドメインイベントは使わず、`apps/web` の DI で shopping のコマンドバスに「成功したらルームへ通知する」ミドルウェア（`notifyRoomChanged`）を差し込み、`RoomHub` の `/notify` を呼ぶ。通知内容は `{ type: "changed", by, at }`（どの範囲が変わったかは送らず、クライアントは買い物関連のクエリをまとめて再取得する）
 - 通知失敗はコマンドの失敗にしない（ログのみ）。次回のフォーカス・再接続時の再取得で回復する
 
 ---
@@ -482,16 +486,17 @@ type PredictionDto = {
 
 ### 8.1 ルーティング
 
-| パス                   | 画面         | ファイル                              | 備考                 |
-| ---------------------- | ------------ | ------------------------------------- | -------------------- |
-| `/login`               | ログイン     | `routes/login.tsx`                    | 未ログイン時のみ     |
-| `/`                    | 買い物リスト | `routes/_app/index.tsx`               | ログイン後の初期画面 |
-| `/predictions`         | 購入予測     | `routes/_app/predictions.tsx`         |                      |
-| `/products`            | 商品管理     | `routes/_app/products/index.tsx`      | `?q=` で検索語を保持 |
-| `/products/$productId` | 商品詳細     | `routes/_app/products/$productId.tsx` |                      |
-| `/settings`            | 設定         | `routes/_app/settings.tsx`            |                      |
+| パス                   | 画面         | ファイル                              | 備考                         |
+| ---------------------- | ------------ | ------------------------------------- | ---------------------------- |
+| `/api/auth/signin`     | ログイン     | Auth.js 標準（Google）                | 未ログイン時に自動遷移       |
+| `/not-registered`      | 未登録の案内 | `routes/not-registered.tsx`           | ログインできたが未登録の場合 |
+| `/`                    | 買い物リスト | `routes/_app/index.tsx`               | ログイン後の初期画面         |
+| `/predictions`         | 購入予測     | `routes/_app/predictions.tsx`         |                              |
+| `/products`            | 商品管理     | `routes/_app/products/index.tsx`      | `?q=` で検索語を保持         |
+| `/products/$productId` | 商品詳細     | `routes/_app/products/$productId.tsx` |                              |
+| `/settings`            | 設定         | `routes/_app/settings.tsx`            |                              |
 
-- `_app` レイアウトルートの `beforeLoad` でセッションを確認し、未ログインなら `/login` へリダイレクトする。WebSocket 接続もこのレイアウトで行う
+- ルート（`__root`）の `beforeLoad` で未ログインを Auth.js のログインへ、`_app` レイアウトの `beforeLoad` でルーム未所属を `/not-registered` へリダイレクトする。WebSocket 接続は `_app` レイアウトで行う
 - 下部タブバーは設けない（仕様§3）。サブ画面はヘッダー左に「← 買い物リスト」の戻るボタンを置く
 
 ### 8.2 ホーム（買い物リスト）
@@ -589,6 +594,7 @@ type PredictionDto = {
 
 - ルーム名、メンバー（名前/メールアドレス）
 - ログアウト
+- ローカル開発（Google 未設定）のときだけ「操作するユーザーを切り替える」を表示する。Cookie `kauka-dev-email` で認証をバイパスしたユーザーを切り替え、1台のPCで夫婦2人分の動作を確認できる（本番では無効）
 
 ### 8.7 共通 UI
 
@@ -632,12 +638,16 @@ apps/web 側：
 apps/web/src/
 ├── routes/                           # §8.1
 ├── server/
-│   ├── features/shopping/*.ts        # createServerFn（コマンド/クエリの公開）
-│   ├── features/room/*.ts
-│   ├── realtime/room-hub.ts          # Durable Object クラス
+│   ├── features/shopping/shopping.ts  # createServerFn（コマンド/クエリの公開）
+│   ├── features/room/room.ts          # getMe（ユーザー・ルーム）、開発用のユーザー切替
+│   ├── realtime/room-hub.ts           # Durable Object クラス
 │   ├── realtime/room-notifier.server.ts
-│   └── di/tokens.server.ts           # shopping/room の bus を追加
-└── features/shopping/                # クライアント側: hooks（useShoppingList 等）、components
+│   ├── realtime/room-socket.server.ts # /api/rooms/ws（接続先ルームの解決）
+│   └── di/                            # shopping/room の bus を登録
+└── public/                            # クライアント側
+    ├── components/{ui,features/shopping}
+    ├── hooks/                         # use-room-sync, use-shopping-mutations（楽観的更新）
+    └── lib/                           # queries（クエリ定義）, format
 ```
 
 ---

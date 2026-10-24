@@ -8,6 +8,20 @@
       "when": 1772360066328,
       "tag": "0000_cynical_famine",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1792798098413,
+      "tag": "0001_kauka_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792798098595,
+      "tag": "0002_drop_todos",
+      "breakpoints": true
     }
   ]
 }

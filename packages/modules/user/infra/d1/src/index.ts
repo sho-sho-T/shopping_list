@@ -23,6 +23,15 @@ export class D1UserRepository implements UserRepository {
     return record ? mapRecordToUser(record) : undefined;
   }
 
+  async findByEmail(email: string): Promise<User | undefined> {
+    const [record] = await this.db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+    return record ? mapRecordToUser(record) : undefined;
+  }
+
   async save(user: User): Promise<void> {
     const timestamp = new Date().toISOString();
     await this.db

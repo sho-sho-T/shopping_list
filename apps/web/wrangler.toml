@@ -14,6 +14,14 @@ database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 preview_database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
 migrations_dir = "../../packages/platform/db/d1/src/migrations"
 
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]
+
 [vars]
 APP_ENV = "local"
 
@@ -24,6 +32,14 @@ vars = { APP_ENV = "production" }
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "kauka"
-database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
-preview_database_id = "5f471ee6-8dab-450e-ae9e-ccfc9282ab0b"
+database_id = "1d54db61-3757-4161-a2d0-f2a6b45990c4"
+preview_database_id = "1d54db61-3757-4161-a2d0-f2a6b45990c4"
 migrations_dir = "../../packages/platform/db/d1/src/migrations"
+
+[[env.production.durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[env.production.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]

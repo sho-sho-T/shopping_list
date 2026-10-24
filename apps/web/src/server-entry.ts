@@ -6,6 +6,9 @@ import { config } from "~/config";
 
 import type { AppServerContext } from "./server/platform/cloudflare.server";
 import type { AppEnv } from "./server/platform/cloudflare.server";
+import { handleRoomSocket } from "./server/realtime/room-socket.server";
+
+export { RoomHub } from "./server/realtime/room-hub";
 
 const requestHandler = createStartHandler<AppServerContext>(defaultStreamHandler);
 const requestHandlerWithCloudflareContext = requestHandler as unknown as (
@@ -20,6 +23,9 @@ export default {
     if (!startupLogged) {
       startupLogged = true;
       logger.info(`Auth bypass mode: ${config.isLocalDev ? "enabled" : "disabled"}`);
+    }
+    if (new URL(request.url).pathname === "/api/rooms/ws") {
+      return handleRoomSocket(request, env);
     }
     return requestHandlerWithCloudflareContext(request, {
       context: {

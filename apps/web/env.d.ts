@@ -5,5 +5,6 @@ declare module "cloudflare:workers" {
     AUTH_GOOGLE_ID?: string;
     AUTH_GOOGLE_SECRET?: string;
     DB: import("@cloudflare/workers-types").D1Database;
+    ROOM_HUB: import("@cloudflare/workers-types").DurableObjectNamespace;
   };
 }

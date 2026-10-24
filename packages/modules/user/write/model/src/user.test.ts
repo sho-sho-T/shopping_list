@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { createUser } from "./user";
+import { createUser, linkUserSub } from "./user";
 
 describe("createUser", () => {
   test("returns state with correct properties", () => {
@@ -29,5 +29,18 @@ describe("createUser", () => {
       }),
     );
     expect(typeof events[0]!.occurredAt).toBe("string");
+  });
+});
+
+describe("linkUserSub", () => {
+  test("links the sub to a pre-registered user and bumps the version", () => {
+    const registered = { id: "u-1", sub: null, email: "alice@example.com", version: 1 };
+
+    expect(linkUserSub(registered, "sub-abc")).toEqual({
+      id: "u-1",
+      sub: "sub-abc",
+      email: "alice@example.com",
+      version: 2,
+    });
   });
 });
