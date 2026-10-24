@@ -1,3 +1,4 @@
+import { Info, Undo2 } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -29,6 +30,10 @@ export function useToast() {
 
 const DURATION_MS = 5_000;
 
+/**
+ * 画面下部に固定されたバー（商品追加バーなど）があれば、その上に表示する。
+ * バーの高さは `--kauka-bottom-inset` で受け取る。
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
   const nextId = useRef(0);
@@ -49,39 +54,48 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={css({
-            position: "fixed",
-            left: "0",
-            right: "0",
-            bottom: "calc(env(safe-area-inset-bottom, 0px) + 150px)",
-            display: "flex",
-            justifyContent: "center",
-            px: "4",
-            pointerEvents: "none",
-            zIndex: 60,
-          })}
-        >
+      <div
+        role="status"
+        aria-live="polite"
+        className={css({
+          position: "fixed",
+          left: "0",
+          right: "0",
+          bottom: "calc(var(--kauka-bottom-inset, env(safe-area-inset-bottom, 0px)) + 12px)",
+          display: "flex",
+          justifyContent: "center",
+          px: "4",
+          pointerEvents: "none",
+          zIndex: 60,
+        })}
+      >
+        {toast && (
           <div
+            key={toast.id}
             className={css({
               pointerEvents: "auto",
               display: "flex",
               alignItems: "center",
-              gap: "4",
+              gap: "3",
+              w: "100%",
               maxW: "560px",
-              px: "4",
-              py: "3",
-              bg: "neutral.800",
-              color: "white",
-              borderRadius: "md",
-              boxShadow: "4",
+              minH: "52px",
+              pl: "4",
+              pr: toast.actionLabel ? "1.5" : "4",
+              py: "1.5",
+              bg: "bg.inverse",
+              color: "text.inverse",
+              borderRadius: "lg",
+              boxShadow: "5",
               fontSize: "sm",
+              fontWeight: "medium",
+              animation: "toastIn token(durations.slow) token(easings.emphasized)",
             })}
           >
-            <span>{toast.message}</span>
+            <Info size={18} aria-hidden="true" className={css({ flexShrink: 0, opacity: 0.7 })} />
+            <span className={css({ flex: "1", minW: "0", wordBreak: "break-all" })}>
+              {toast.message}
+            </span>
             {toast.actionLabel && (
               <button
                 type="button"
@@ -90,21 +104,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   setToast(null);
                 }}
                 className={css({
-                  color: "primary.200",
+                  flexShrink: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "1.5",
+                  minH: "40px",
+                  px: "3",
+                  borderRadius: "md",
+                  color: { base: "primary.300", _osDark: "primary.700" },
                   fontWeight: "bold",
                   cursor: "pointer",
                   bg: "transparent",
                   border: "none",
-                  p: "1",
                   whiteSpace: "nowrap",
+                  _hover: { bg: "rgba(127, 127, 127, 0.16)" },
+                  _active: { transform: "scale(0.96)" },
                 })}
               >
+                <Undo2 size={16} strokeWidth={2.5} aria-hidden="true" />
                 {toast.actionLabel}
               </button>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </ToastContext.Provider>
   );
 }

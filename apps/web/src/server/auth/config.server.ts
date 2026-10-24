@@ -17,6 +17,13 @@ export const authConfig: StartAuthJSConfig = {
   // ログイン状態を長く維持する（アクセスがあれば1日ごとに延長される）
   session: { strategy: "database", maxAge: 180 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   providers: [Google({})],
+  // Auth.js 組み込みのログイン画面を、アプリのロゴとブランドカラーに合わせる
+  theme: {
+    colorScheme: "auto",
+    logo: "/brand/kauka-logo.png",
+    brandColor: "#148552",
+    buttonText: "#ffffff",
+  },
   callbacks: {
     async signIn({ account, profile }) {
       logger.debug("[AUTH:signIn] called", { provider: account?.provider, email: profile?.email });

@@ -1,9 +1,21 @@
-import { CATEGORIES, CATEGORY_LABELS } from "@contracts/shopping-public";
 import type { Category } from "@contracts/shopping-public";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  CalendarClock,
+  Check,
+  EyeOff,
+  History,
+  PackageX,
+  Pencil,
+  Repeat,
+  Shapes,
+  UserRound,
+  Wand2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { CATEGORY_ICONS, CategoryPicker } from "~/public/components/features/shopping/category";
 import {
   EmptyState,
   FieldLabel,
@@ -11,8 +23,9 @@ import {
   ScreenHeader,
   Segmented,
   cardStyle,
+  dangerButton,
   primaryButton,
-  secondaryButton,
+  textInputStyle,
 } from "~/public/components/ui/primitives";
 import { useToast } from "~/public/components/ui/toast";
 import {
@@ -32,22 +45,12 @@ export const Route = createFileRoute("/_app/products/$productId")({
   component: ProductDetailPage,
 });
 
-const categoryOptions = CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
 const cycleModeOptions = [
-  { value: "auto", label: "自動推定" },
-  { value: "manual", label: "手動設定" },
+  { value: "auto", label: "自動推定", icon: Wand2 },
+  { value: "manual", label: "手動設定", icon: Pencil },
 ] as const;
 
-const textInput = css({
-  w: "100%",
-  minH: "48px",
-  px: "4",
-  border: "1px solid",
-  borderColor: "border.default",
-  borderRadius: "md",
-  fontSize: "16px",
-  bg: "bg.surface",
-});
+const sectionCard = cx(cardStyle, css({ p: "4" }));
 
 function ProductDetailPage() {
   const { productId } = Route.useParams();
@@ -74,8 +77,8 @@ function ProductDetailPage() {
   if (!detail || !product) {
     return (
       <Screen>
-        <ScreenHeader title="商品詳細" backTo="/products" />
-        <EmptyState title="商品が見つかりません" />
+        <ScreenHeader title="商品詳細" backTo="/products" backLabel="商品管理" />
+        <EmptyState icon={PackageX} title="商品が見つかりません" />
       </Screen>
     );
   }
@@ -117,13 +120,65 @@ function ProductDetailPage() {
     void navigate({ to: "/products" });
   };
 
+  const Icon = CATEGORY_ICONS[product.category];
+
   return (
     <Screen>
-      <ScreenHeader title="商品詳細" backTo="/products" />
+      <ScreenHeader title="商品詳細" backTo="/products" backLabel="商品管理" />
 
-      <div className={css({ display: "flex", flexDirection: "column", gap: "5" })}>
-        <div>
-          <FieldLabel>商品名</FieldLabel>
+      <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
+        <div
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            gap: "3",
+            px: "1",
+            py: "2",
+          })}
+        >
+          <span
+            className={css({
+              flexShrink: 0,
+              w: "52px",
+              h: "52px",
+              borderRadius: "lg",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              bg: "bg.primary.subtle",
+              color: "text.brand",
+            })}
+          >
+            <Icon size={26} aria-hidden="true" />
+          </span>
+          <div className={css({ minW: "0" })}>
+            <p
+              className={css({
+                fontSize: "xl",
+                fontWeight: "bold",
+                lineHeight: "1.35",
+                wordBreak: "break-all",
+              })}
+            >
+              {product.name}
+            </p>
+            <p
+              className={css({
+                display: "flex",
+                alignItems: "center",
+                gap: "1",
+                fontSize: "xs",
+                color: product.onList ? "text.brand" : "text.tertiary",
+              })}
+            >
+              {product.onList && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+              {product.onList ? "買い物リストにあります" : `購入 ${detail.purchases.length}回`}
+            </p>
+          </div>
+        </div>
+
+        <section className={sectionCard}>
+          <FieldLabel icon={Pencil}>商品名</FieldLabel>
           <input
             type="text"
             value={name}
@@ -132,22 +187,20 @@ function ProductDetailPage() {
             onBlur={saveName}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             aria-label="商品名"
-            className={textInput}
+            enterKeyHint="done"
+            className={textInputStyle}
           />
-        </div>
+          <div className={css({ mt: "5" })}>
+            <FieldLabel icon={Shapes}>カテゴリー</FieldLabel>
+            <CategoryPicker
+              value={product.category}
+              onChange={(category: Category) => updateProduct.mutate({ productId, category })}
+            />
+          </div>
+        </section>
 
-        <div>
-          <FieldLabel>カテゴリー</FieldLabel>
-          <Segmented
-            label="カテゴリー"
-            value={product.category}
-            options={categoryOptions}
-            onChange={(category: Category) => updateProduct.mutate({ productId, category })}
-          />
-        </div>
-
-        <div>
-          <FieldLabel>購入周期</FieldLabel>
+        <section className={sectionCard}>
+          <FieldLabel icon={Repeat}>購入周期</FieldLabel>
           <Segmented
             label="購入周期の決め方"
             value={product.cycleMode}
@@ -155,45 +208,98 @@ function ProductDetailPage() {
             onChange={switchCycleMode}
           />
           {product.cycleMode === "auto" ? (
-            <p className={css({ mt: "2", fontSize: "sm", color: "text.secondary" })}>
-              {detail.estimatedCycleDays !== null
-                ? `購入履歴から推定: ${formatCycleDays(detail.estimatedCycleDays)}`
-                : "購入履歴が2回以上になると周期を推定します"}
-            </p>
-          ) : (
-            <div className={css({ mt: "3", display: "flex", gap: "2", alignItems: "center" })}>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={365}
-                value={cycleDays}
-                onChange={(e) => setCycleDays(e.target.value)}
-                aria-label="購入周期（日）"
-                className={cx(textInput, css({ flex: "1" }))}
+            <div
+              className={css({
+                mt: "3",
+                display: "flex",
+                alignItems: "center",
+                gap: "2.5",
+                p: "3",
+                borderRadius: "md",
+                bg: "bg.subtle",
+                fontSize: "sm",
+                color: "text.secondary",
+              })}
+            >
+              <CalendarClock
+                size={18}
+                aria-hidden="true"
+                className={css({ flexShrink: 0, color: "text.brand" })}
               />
-              <span>日ごと</span>
-              <button type="button" className={primaryButton} onClick={saveCycleDays}>
+              {detail.estimatedCycleDays !== null ? (
+                <span>
+                  購入履歴から推定:
+                  <strong className={css({ ml: "1", color: "text.primary" })}>
+                    {formatCycleDays(detail.estimatedCycleDays)}
+                  </strong>
+                  ごと
+                </span>
+              ) : (
+                "購入履歴が2回以上になると周期を推定します"
+              )}
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveCycleDays();
+              }}
+              className={css({ mt: "3", display: "flex", gap: "2", alignItems: "center" })}
+            >
+              <div className={css({ position: "relative", flex: "1" })}>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={365}
+                  value={cycleDays}
+                  onChange={(e) => setCycleDays(e.target.value)}
+                  aria-label="購入周期（日）"
+                  className={cx(
+                    textInputStyle,
+                    css({ pr: "16", fontVariantNumeric: "tabular-nums" }),
+                  )}
+                />
+                <span
+                  className={css({
+                    position: "absolute",
+                    right: "4",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    fontSize: "sm",
+                    color: "text.tertiary",
+                    pointerEvents: "none",
+                  })}
+                >
+                  日ごと
+                </span>
+              </div>
+              <button type="submit" className={primaryButton}>
                 保存
               </button>
-            </div>
+            </form>
           )}
-        </div>
+        </section>
 
         <section aria-label="購入履歴">
-          <FieldLabel>購入履歴</FieldLabel>
+          <FieldLabel icon={History}>購入履歴</FieldLabel>
           {detail.purchases.length === 0 ? (
-            <p className={css({ fontSize: "sm", color: "text.tertiary" })}>
+            <div
+              className={cx(
+                cardStyle,
+                css({ py: "6", textAlign: "center", fontSize: "sm", color: "text.tertiary" }),
+              )}
+            >
               まだ購入履歴はありません
-            </p>
+            </div>
           ) : (
-            <ul className={cx(cardStyle, css({ listStyle: "none", m: "0", p: "0" }))}>
+            <ol className={cx(cardStyle, css({ listStyle: "none", m: "0", p: "0" }))}>
               {detail.purchases.map((purchase) => (
                 <li
                   key={purchase.id}
                   className={css({
                     display: "flex",
-                    justifyContent: "space-between",
+                    alignItems: "center",
                     gap: "3",
                     px: "4",
                     py: "3",
@@ -201,21 +307,40 @@ function ProductDetailPage() {
                     _last: { borderBottom: "none" },
                   })}
                 >
-                  <span>{formatDate(purchase.purchasedAt)}</span>
-                  <span className={css({ color: "text.secondary", fontSize: "sm" })}>
-                    × {purchase.quantity} ・ {purchase.purchasedByName}
+                  <span
+                    aria-hidden="true"
+                    className={css({
+                      flexShrink: 0,
+                      w: "8px",
+                      h: "8px",
+                      borderRadius: "full",
+                      bg: "bg.primary",
+                    })}
+                  />
+                  <span className={css({ flex: "1", fontWeight: "medium" })}>
+                    {formatDate(purchase.purchasedAt)}
+                  </span>
+                  <span
+                    className={css({
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "1.5",
+                      color: "text.tertiary",
+                      fontSize: "sm",
+                    })}
+                  >
+                    × {purchase.quantity}
+                    <UserRound size={14} aria-hidden="true" />
+                    {purchase.purchasedByName}
                   </span>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
         </section>
 
-        <button
-          type="button"
-          className={cx(secondaryButton, css({ color: "error.text", borderColor: "error" }))}
-          onClick={handleHide}
-        >
+        <button type="button" className={cx(dangerButton, css({ mt: "2" }))} onClick={handleHide}>
+          <EyeOff size={18} aria-hidden="true" />
           この商品を非表示にする
         </button>
       </div>

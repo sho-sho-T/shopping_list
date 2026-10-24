@@ -3,8 +3,8 @@ id: 18
 tags: [playwright, chromium, devcontainer, arm64]
 title: arm64 の devcontainer では headless shell が SIGSEGV する（channel: "chromium" で回避）
 created_at: 2026-10-24T00:00:00+09:00
-updated_at: 2026-10-24T00:00:00+09:00
-related_to: []
+updated_at: 2026-10-24T02:00:00+09:00
+related_to: [21]
 ---
 
 # arm64 コンテナでの Playwright

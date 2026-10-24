@@ -1,16 +1,9 @@
-import { CATEGORIES, CATEGORY_LABELS } from "@contracts/shopping-public";
 import type { Category, ListItemDto } from "@contracts/shopping-public";
+import { Hash, Shapes, Trash2 } from "lucide-react";
 
-import {
-  FieldLabel,
-  Segmented,
-  Sheet,
-  Stepper,
-  secondaryButton,
-} from "~/public/components/ui/primitives";
-import { css, cx } from "~/styled-system/css";
+import { FieldLabel, Sheet, Stepper, dangerButton } from "~/public/components/ui/primitives";
 
-const categoryOptions = CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
+import { CategoryPicker } from "./category";
 
 export function ItemSheet({
   item,
@@ -26,26 +19,22 @@ export function ItemSheet({
   onRemove: () => void;
 }) {
   return (
-    <Sheet title={item.name} onClose={onClose}>
+    <Sheet
+      title={item.name}
+      description={item.status === "checked" ? "カートに入れました" : "変更はすぐに反映されます"}
+      onClose={onClose}
+    >
       <div>
-        <FieldLabel>数量</FieldLabel>
+        <FieldLabel icon={Hash}>数量</FieldLabel>
         <Stepper label="数量" value={item.quantity} onChange={onChangeQuantity} />
       </div>
       <div>
-        <FieldLabel>カテゴリー</FieldLabel>
-        <Segmented
-          label="カテゴリー"
-          value={item.category}
-          options={categoryOptions}
-          onChange={onChangeCategory}
-        />
+        <FieldLabel icon={Shapes}>カテゴリー</FieldLabel>
+        <CategoryPicker value={item.category} onChange={onChangeCategory} />
       </div>
       {item.status === "unchecked" && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className={cx(secondaryButton, css({ color: "error.text", borderColor: "error" }))}
-        >
+        <button type="button" onClick={onRemove} className={dangerButton}>
+          <Trash2 size={18} aria-hidden="true" />
           リストから削除
         </button>
       )}
