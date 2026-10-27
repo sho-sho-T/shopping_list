@@ -24,7 +24,7 @@ async function open(page: Page, path = "/") {
 
 async function addItem(page: Page, name: string) {
   await page.getByLabel("商品名").fill(name);
-  await page.getByRole("button", { name: "追加" }).click();
+  await page.getByRole("button", { name: "追加", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toBeVisible();
 }
 
@@ -34,34 +34,75 @@ test("has title and the home heading", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "kauka" })).toBeVisible();
 });
 
-test("adds, checks, unchecks and clears items", async ({ page }) => {
+test("checking moves an item to bought, unchecking brings it back", async ({ page }) => {
   await open(page);
   const name = `牛乳-${Date.now()}`;
   await addItem(page, name);
 
   const row = page.getByRole("checkbox", { name: new RegExp(name) });
   await row.click();
-  await expect(page.getByText(/カートに入れたもの（\d+）/)).toBeVisible();
   await expect(row).toHaveAttribute("aria-checked", "true");
+  await expect(
+    page
+      .getByRole("region", { name: "買ったもの" })
+      .getByRole("checkbox", { name: new RegExp(name) }),
+  ).toBeVisible();
 
   await row.click();
   await expect(row).toHaveAttribute("aria-checked", "false");
+  await expect(
+    page
+      .getByRole("region", { name: "買うもの" })
+      .getByRole("checkbox", { name: new RegExp(name) }),
+  ).toBeVisible();
+});
 
-  await row.click();
-  await page.getByRole("button", { name: "チェック済みをクリア" }).click();
-  await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toHaveCount(0);
+test("adding the name of a bought item brings it back to the list", async ({ page }) => {
+  await open(page);
+  const name = `卵-${Date.now()}`;
+  await addItem(page, name);
+  await page.getByRole("checkbox", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  await page.getByLabel("商品名").fill(name);
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+
+  await expect(page.getByText(/買うものに戻しました/)).toBeVisible();
+  const rows = page.getByRole("checkbox", { name: new RegExp(name) });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute("aria-checked", "false");
 });
 
 test("does not add the same item twice", async ({ page }) => {
   await open(page);
-  const name = `卵-${Date.now()}`;
+  const name = `食パン-${Date.now()}`;
   await addItem(page, name);
 
   await page.getByLabel("商品名").fill(name);
-  await page.getByRole("button", { name: "追加" }).click();
+  await page.getByRole("button", { name: "追加", exact: true }).click();
 
-  await expect(page.getByText(/すでにリストにあります/)).toBeVisible();
+  await expect(page.getByText(/すでに買うものにあります/)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toHaveCount(1);
+});
+
+test("removes a bought item from the menu and can undo it", async ({ page }) => {
+  await open(page);
+  const name = `バナナ-${Date.now()}`;
+  await addItem(page, name);
+  await page.getByRole("checkbox", { name: new RegExp(name) }).click();
+
+  await page.getByRole("button", { name: `${name}のメニュー` }).click();
+  await page.getByRole("button", { name: "リストから削除" }).click();
+  await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
 });
 
 test("shares the list between two members in real time", async ({ browser }) => {
@@ -80,18 +121,12 @@ test("shares the list between two members in real time", async ({ browser }) => 
   );
 });
 
-test("opens the sub screens from the home screen", async ({ page }) => {
+test("opens the settings screen from the home screen", async ({ page }) => {
   await open(page);
-  await page.getByRole("link", { name: "商品管理" }).click();
-  await expect(page.getByRole("heading", { name: "商品管理" })).toBeVisible();
-  await page.getByRole("link", { name: "戻る" }).click();
-
-  await page.getByRole("link", { name: /購入予測/ }).click();
-  await expect(page.getByRole("heading", { name: "購入予測" })).toBeVisible();
-  await page.getByRole("link", { name: "戻る" }).click();
-
   await page.getByRole("link", { name: "設定" }).click();
   await expect(page.getByText("ローカルの家")).toBeVisible();
+  await page.getByRole("link", { name: "戻る" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "kauka" })).toBeVisible();
 });
 
 test("redirects a user who is not registered in any room", async ({ browser }) => {

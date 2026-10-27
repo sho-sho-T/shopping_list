@@ -77,7 +77,7 @@ describe("list items", () => {
     );
   });
 
-  it("deletes only unchecked items one by one, and checked ones in bulk", async () => {
+  it("deletes items one by one regardless of status, and checked ones in bulk", async () => {
     const { items } = setup();
     const a = newItem("i1", "牛乳");
     const b = newItem("i2", "卵");
@@ -86,13 +86,19 @@ describe("list items", () => {
     const checked = checkListItem(b, "user-a", "2026-10-01T00:00:00.000Z");
     await items.saveCheck(checked, createPurchaseRecord("r2", checked));
 
-    expect(await items.deleteUnchecked(ROOM, "i2")).toBe(false);
-    expect(await items.deleteUnchecked(OTHER_ROOM, "i1")).toBe(false);
-    expect(await items.deleteUnchecked(ROOM, "i1")).toBe(true);
+    expect(await items.delete(OTHER_ROOM, "i1")).toBe(false);
+    expect(await items.delete(ROOM, "i1")).toBe(true);
+    expect(await items.delete(ROOM, "i1")).toBe(false);
+    // チェック済みも1件ずつ削除でき、購入履歴は残る
+    expect(await items.delete(ROOM, "i2")).toBe(true);
+    expect(await items.findById(ROOM, "i2")).toBeUndefined();
 
+    const c = newItem("i3", "パン");
+    await items.insert(c);
+    const checkedC = checkListItem(c, "user-a", "2026-10-02T00:00:00.000Z");
+    await items.saveCheck(checkedC, createPurchaseRecord("r3", checkedC));
     expect(await items.deleteChecked(OTHER_ROOM)).toBe(0);
     expect(await items.deleteChecked(ROOM)).toBe(1);
-    expect(await items.findById(ROOM, "i2")).toBeUndefined();
   });
 });
 
@@ -221,7 +227,7 @@ describe("read model", () => {
     await items.insert(newItem("i2", "卵", { productId: "p2" }));
     // 牛乳はリストから外して（チェック済みクリア・未チェック削除）予測対象にする
     await items.deleteChecked(ROOM);
-    await items.deleteUnchecked(ROOM, "i1b");
+    await items.delete(ROOM, "i1b");
 
     const sources = await store.getPredictionSources(ROOM);
     expect(sources.map((s) => s.productId)).toEqual(["p1"]);

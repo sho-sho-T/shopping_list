@@ -1,7 +1,7 @@
 import { CATEGORY_LABELS, DEFAULT_CATEGORY } from "@contracts/shopping-public";
-import type { Category, ProductDto } from "@contracts/shopping-public";
+import type { Category, ListItemDto } from "@contracts/shopping-public";
 import { normalizeName } from "@modules/shopping-write-model";
-import { BookmarkPlus, Check, Hash, Plus, Shapes, SlidersHorizontal, Star } from "lucide-react";
+import { Check, Hash, Plus, RotateCcw, Shapes, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { FieldLabel, Stepper } from "~/public/components/ui/primitives";
@@ -15,7 +15,6 @@ export interface AddItemValues {
   name: string;
   quantity: number;
   category: Category;
-  saveAsProduct: boolean;
 }
 
 /** バーの高さを CSS 変数に流し、トーストなどがバーに隠れないようにする */
@@ -50,22 +49,22 @@ const summaryChip = css({
 
 /**
  * 画面下部に固定する商品追加バー。基本操作は「商品名を入力 → 追加」だけで、
- * 数量・カテゴリー・いつもの商品への保存は「詳細設定」で必要なときだけ指定する。
+ * 数量・カテゴリーは「詳細設定」で必要なときだけ指定する。
+ * 入力中は、リストにある同じ名前の項目を候補に出し、「買ったもの」ならタップで買うものに戻せる。
  */
 export function AddItemBar({
-  products,
+  items,
   onAdd,
-  onAddProduct,
+  onRestore,
 }: {
-  products: ProductDto[];
+  items: ListItemDto[];
   onAdd: (values: AddItemValues) => void;
-  onAddProduct: (product: ProductDto) => void;
+  onRestore: (item: ListItemDto) => void;
 }) {
   const [name, setName] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
-  const [saveAsProduct, setSaveAsProduct] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   useBottomInset(barRef);
@@ -73,16 +72,20 @@ export function AddItemBar({
   const suggestions = useMemo(() => {
     const key = normalizeName(name);
     if (!key) return [];
-    return products
-      .filter((p) => !p.hidden && normalizeName(p.name).includes(key))
+    return items
+      .filter((item) => normalizeName(item.name).includes(key))
+      .toSorted((a, b) => {
+        // 買ったもの（戻せる候補）を先に、名前の短い＝より一致しているものを上に
+        if (a.status !== b.status) return a.status === "checked" ? -1 : 1;
+        return a.name.length - b.name.length || a.name.localeCompare(b.name, "ja");
+      })
       .slice(0, MAX_SUGGESTIONS);
-  }, [name, products]);
+  }, [name, items]);
 
   const reset = () => {
     setName("");
     setQuantity(1);
     setCategory(DEFAULT_CATEGORY);
-    setSaveAsProduct(false);
     inputRef.current?.focus();
   };
 
@@ -90,11 +93,11 @@ export function AddItemBar({
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    onAdd({ name: trimmed, quantity, category, saveAsProduct });
+    onAdd({ name: trimmed, quantity, category });
     reset();
   };
 
-  const hasCustomDetails = quantity > 1 || category !== DEFAULT_CATEGORY || saveAsProduct;
+  const hasCustomDetails = quantity > 1 || category !== DEFAULT_CATEGORY;
   const canSubmit = name.trim().length > 0;
 
   return (
@@ -130,9 +133,9 @@ export function AddItemBar({
       >
         {suggestions.length > 0 && (
           <div className={css({ mb: "2.5", animation: "riseIn token(durations.normal) ease-out" })}>
-            <FieldLabel icon={Star}>いつもの商品から追加</FieldLabel>
+            <FieldLabel icon={RotateCcw}>リストにある商品</FieldLabel>
             <ul
-              aria-label="いつもの商品の候補"
+              aria-label="リストにある商品の候補"
               className={css({
                 listStyle: "none",
                 m: "0",
@@ -143,11 +146,12 @@ export function AddItemBar({
                 boxShadow: "0 0 0 1px token(colors.border.subtle)",
               })}
             >
-              {suggestions.map((product) => {
-                const Icon = CATEGORY_ICONS[product.category];
+              {suggestions.map((item) => {
+                const Icon = CATEGORY_ICONS[item.category];
+                const bought = item.status === "checked";
                 return (
                   <li
-                    key={product.id}
+                    key={item.id}
                     className={css({
                       borderBottom: "1px solid token(colors.border.subtle)",
                       _last: { borderBottom: "none" },
@@ -155,9 +159,9 @@ export function AddItemBar({
                   >
                     <button
                       type="button"
-                      disabled={product.onList}
+                      disabled={!bought}
                       onClick={() => {
-                        onAddProduct(product);
+                        onRestore(item);
                         reset();
                       }}
                       className={css({
@@ -190,9 +194,9 @@ export function AddItemBar({
                           wordBreak: "break-all",
                         })}
                       >
-                        {product.name}
+                        {item.name}
                       </span>
-                      {product.onList ? (
+                      {!bought ? (
                         <span
                           className={css({
                             display: "inline-flex",
@@ -203,7 +207,7 @@ export function AddItemBar({
                           })}
                         >
                           <Check size={14} aria-hidden="true" />
-                          リストにあります
+                          買うものにあります
                         </span>
                       ) : (
                         <span
@@ -215,7 +219,7 @@ export function AddItemBar({
                             color: "text.tertiary",
                           })}
                         >
-                          {CATEGORY_LABELS[product.category]}
+                          買うものに戻す
                           <span
                             aria-hidden="true"
                             className={css({
@@ -229,7 +233,7 @@ export function AddItemBar({
                               color: "text.brand",
                             })}
                           >
-                            <Plus size={16} strokeWidth={2.5} />
+                            <RotateCcw size={15} strokeWidth={2.5} />
                           </span>
                         </span>
                       )}
@@ -269,72 +273,6 @@ export function AddItemBar({
               <FieldLabel icon={Shapes}>カテゴリー</FieldLabel>
               <CategoryPicker value={category} onChange={setCategory} />
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={saveAsProduct}
-              onClick={() => setSaveAsProduct((v) => !v)}
-              className={css({
-                display: "flex",
-                alignItems: "center",
-                gap: "3",
-                minH: "48px",
-                px: "1",
-                bg: "transparent",
-                border: "none",
-                color: "text.primary",
-                fontSize: "md",
-                fontWeight: "bold",
-                textAlign: "left",
-                cursor: "pointer",
-              })}
-            >
-              <BookmarkPlus
-                size={20}
-                aria-hidden="true"
-                className={css({ color: saveAsProduct ? "text.brand" : "text.tertiary" })}
-              />
-              <span className={css({ flex: "1" })}>
-                いつもの商品として保存
-                <span
-                  className={css({
-                    display: "block",
-                    fontSize: "xs",
-                    fontWeight: "normal",
-                    color: "text.tertiary",
-                  })}
-                >
-                  次回から候補に出て、購入周期を予測します
-                </span>
-              </span>
-              <span
-                aria-hidden="true"
-                className={css({
-                  flexShrink: 0,
-                  position: "relative",
-                  w: "48px",
-                  h: "28px",
-                  borderRadius: "full",
-                  bg: saveAsProduct ? "bg.primary" : "border.default",
-                  transition: "background-color token(durations.normal)",
-                })}
-              >
-                <span
-                  className={css({
-                    position: "absolute",
-                    top: "3px",
-                    left: "3px",
-                    w: "22px",
-                    h: "22px",
-                    borderRadius: "full",
-                    bg: "neutral.0",
-                    boxShadow: "2",
-                    transform: saveAsProduct ? "translateX(20px)" : "translateX(0)",
-                    transition: "transform token(durations.normal) token(easings.emphasized)",
-                  })}
-                />
-              </span>
-            </button>
           </div>
         )}
 
@@ -452,12 +390,6 @@ export function AddItemBar({
             {quantity > 1 && <span className={summaryChip}>× {quantity}</span>}
             {category !== DEFAULT_CATEGORY && (
               <span className={summaryChip}>{CATEGORY_LABELS[category]}</span>
-            )}
-            {saveAsProduct && (
-              <span className={summaryChip}>
-                <BookmarkPlus size={12} aria-hidden="true" />
-                いつもの商品に保存
-              </span>
             )}
           </div>
         )}

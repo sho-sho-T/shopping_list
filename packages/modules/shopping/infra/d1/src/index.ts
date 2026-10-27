@@ -188,16 +188,10 @@ export class D1ListItemRepository implements ListItemRepository {
     }
   }
 
-  async deleteUnchecked(roomId: string, id: string): Promise<boolean> {
+  async delete(roomId: string, id: string): Promise<boolean> {
     const result = await this.db
       .delete(listItemsTable)
-      .where(
-        and(
-          eq(listItemsTable.roomId, roomId),
-          eq(listItemsTable.id, id),
-          eq(listItemsTable.status, "unchecked"),
-        ),
-      )
+      .where(and(eq(listItemsTable.roomId, roomId), eq(listItemsTable.id, id)))
       .run();
     return result.meta.changes > 0;
   }

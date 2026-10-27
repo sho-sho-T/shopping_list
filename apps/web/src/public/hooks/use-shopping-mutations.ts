@@ -1,27 +1,15 @@
-import type { Category, ProductDto, ShoppingListDto } from "@contracts/shopping-public";
+import type { Category, ShoppingListDto } from "@contracts/shopping-public";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
 
 import { useToast } from "~/public/components/ui/toast";
-import {
-  predictionsQueryOptions,
-  productsQueryOptions,
-  shoppingListQueryOptions,
-  SHOPPING_KEY,
-} from "~/public/lib/queries";
+import { shoppingListQueryOptions, SHOPPING_KEY } from "~/public/lib/queries";
 import {
   addItem,
-  addProductToList,
   checkItem,
-  clearCheckedItems,
-  hideProduct,
   removeItem,
-  setProductCycle,
-  snoozePrediction,
   uncheckItem,
-  unhideProduct,
   updateItem,
-  updateProduct,
 } from "~/server/features/shopping/shopping";
 
 /**
@@ -57,22 +45,11 @@ function useOptimisticMutation<TVariables>(
 }
 
 const listKey = shoppingListQueryOptions.queryKey;
-const predictionsKey = predictionsQueryOptions.queryKey;
-const productsKey = productsQueryOptions.queryKey;
 
 export function useAddItem() {
-  return useOptimisticMutation(
-    (input: { name: string; quantity?: number; category?: Category; saveAsProduct?: boolean }) =>
-      addItem({ data: input }),
+  return useOptimisticMutation((input: { name: string; quantity?: number; category?: Category }) =>
+    addItem({ data: input }),
   );
-}
-
-export function useAddProductToList() {
-  return useOptimisticMutation((productId: string) => addProductToList({ data: { productId } }), {
-    key: predictionsKey,
-    update: (current: { productId: string }[], productId) =>
-      current.filter((p) => p.productId !== productId),
-  });
 }
 
 export function useCheckItem() {
@@ -108,15 +85,6 @@ export function useRemoveItem() {
   });
 }
 
-export function useClearCheckedItems() {
-  return useOptimisticMutation<void>(() => clearCheckedItems(), {
-    key: listKey,
-    update: (current: ShoppingListDto) => ({
-      items: current.items.filter((item) => item.status !== "checked"),
-    }),
-  });
-}
-
 export function useUpdateItem() {
   return useOptimisticMutation(
     (input: { itemId: string; quantity?: number; category?: Category }) =>
@@ -136,36 +104,4 @@ export function useUpdateItem() {
       }),
     },
   );
-}
-
-export function useUpdateProduct() {
-  return useOptimisticMutation((input: { productId: string; name?: string; category?: Category }) =>
-    updateProduct({ data: input }),
-  );
-}
-
-export function useSetProductCycle() {
-  return useOptimisticMutation(
-    (input: { productId: string; mode: "auto" | "manual"; manualCycleDays?: number }) =>
-      setProductCycle({ data: input }),
-  );
-}
-
-export function useHideProduct() {
-  return useOptimisticMutation((productId: string) => hideProduct({ data: { productId } }), {
-    key: productsKey,
-    update: (current: ProductDto[], productId) => current.filter((p) => p.id !== productId),
-  });
-}
-
-export function useUnhideProduct() {
-  return useOptimisticMutation((productId: string) => unhideProduct({ data: { productId } }));
-}
-
-export function useSnoozePrediction() {
-  return useOptimisticMutation((productId: string) => snoozePrediction({ data: { productId } }), {
-    key: predictionsKey,
-    update: (current: { productId: string }[], productId) =>
-      current.filter((p) => p.productId !== productId),
-  });
 }

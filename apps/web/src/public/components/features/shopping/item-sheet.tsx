@@ -21,7 +21,7 @@ export function ItemSheet({
   return (
     <Sheet
       title={item.name}
-      description={item.status === "checked" ? "カートに入れました" : "変更はすぐに反映されます"}
+      description={item.status === "checked" ? "買ったもの" : "買うもの"}
       onClose={onClose}
     >
       <div>
@@ -32,12 +32,10 @@ export function ItemSheet({
         <FieldLabel icon={Shapes}>カテゴリー</FieldLabel>
         <CategoryPicker value={item.category} onChange={onChangeCategory} />
       </div>
-      {item.status === "unchecked" && (
-        <button type="button" onClick={onRemove} className={dangerButton}>
-          <Trash2 size={18} aria-hidden="true" />
-          リストから削除
-        </button>
-      )}
+      <button type="button" onClick={onRemove} className={dangerButton}>
+        <Trash2 size={18} aria-hidden="true" />
+        リストから削除
+      </button>
     </Sheet>
   );
 }

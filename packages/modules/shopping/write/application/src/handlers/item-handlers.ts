@@ -1,7 +1,6 @@
 import type { Context } from "@contracts/shared-kernel/server";
 import {
   DEFAULT_CATEGORY,
-  InvalidItemStateError,
   ItemNotFoundError,
   ProductNotFoundError,
 } from "@contracts/shopping-public";
@@ -165,12 +164,8 @@ export class RemoveItemHandler {
     return handle(context, async ({ roomId }) => {
       const item = await this.items.findById(roomId, command.itemId);
       if (!item) return failure(new ItemNotFoundError(command.itemId));
-      if (item.status === "checked") {
-        return failure(
-          new InvalidItemStateError(item.id, "checked items are removed by clearing the list"),
-        );
-      }
-      await this.items.deleteUnchecked(roomId, item.id);
+      // チェック済み（買ったもの）も1件ずつ削除できる。購入履歴は残す
+      await this.items.delete(roomId, item.id);
       return success;
     });
   }
