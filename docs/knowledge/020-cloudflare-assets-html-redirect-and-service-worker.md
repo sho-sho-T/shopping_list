@@ -4,7 +4,7 @@ tags: [cloudflare, workers-static-assets, service-worker, pwa]
 title: Cloudflare の静的アセットは .html を拡張子なしへリダイレクトし、Service Worker のフォールバックが壊れる
 created_at: 2026-10-24T02:00:00+09:00
 updated_at: 2026-10-24T02:00:00+09:00
-related_to: []
+related_to: [22]
 ---
 
 # .html のリダイレクトと Service Worker

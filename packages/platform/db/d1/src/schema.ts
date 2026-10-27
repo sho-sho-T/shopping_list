@@ -170,3 +170,29 @@ export const purchaseRecordsTable = sqliteTable(
 
 export type PurchaseRecordRow = typeof purchaseRecordsTable.$inferSelect;
 export type NewPurchaseRecordRow = typeof purchaseRecordsTable.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// notification
+// ---------------------------------------------------------------------------
+
+/** Web Push の購読情報。端末（ブラウザ）ごとに1行。endpoint は端末ごとに一意 */
+export const pushSubscriptionsTable = sqliteTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    roomId: text("room_id").notNull(),
+    userId: text("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("push_subscriptions_endpoint_unique").on(t.endpoint),
+    index("push_subscriptions_room_id_idx").on(t.roomId),
+  ],
+);
+
+export type PushSubscriptionRow = typeof pushSubscriptionsTable.$inferSelect;
+export type NewPushSubscriptionRow = typeof pushSubscriptionsTable.$inferInsert;

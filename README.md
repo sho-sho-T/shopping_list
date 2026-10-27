@@ -72,6 +72,16 @@ npx auth secret
 
 認証プロバイダの設定は `apps/web/src/server/auth/` を参照。
 
+#### プッシュ通知（任意）
+
+通知を使う場合は VAPID 鍵を生成し、`apps/web/.dev.vars` に `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`（例: `mailto:you@example.com`）を設定する。未設定なら設定画面に通知の項目が出ず、通知も送らない。秘密鍵はコミットしないこと。本番の設定は [docs/ops/cloudflare-production-web.md](docs/ops/cloudflare-production-web.md) を参照。
+
+```bash
+scripts/bin/generate-vapid-keys
+```
+
+Service Worker は本番ビルドでのみ登録するため、通知の動作確認は `mise run preview` で行う。
+
 ### 5. 開発環境のセットアップ
 
 #### DevContainer（推奨）

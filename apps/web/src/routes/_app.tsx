@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ToastProvider } from "~/public/components/ui/toast";
+import { useAppBadge, usePushSync } from "~/public/hooks/use-push-notification";
 import { useRoomSync } from "~/public/hooks/use-room-sync";
 import { meQueryOptions } from "~/public/lib/queries";
 
@@ -16,6 +17,8 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   useRoomSync();
+  useAppBadge();
+  usePushSync();
   return (
     <ToastProvider>
       <Outlet />

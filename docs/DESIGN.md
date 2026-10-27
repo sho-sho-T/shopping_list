@@ -18,6 +18,7 @@
 | 整合性は DB 制約で担保      | 重複チェック・重複登録の防止は、アプリ側チェックに加え D1 の UNIQUE 制約・条件付き UPDATE で保証する（仕様§9 同時操作）               |
 | 予測は都度計算              | 購入予測は保存せず、購入履歴・商品設定から読み取り時に計算する。データ量（2人・数百商品程度）なら十分高速                             |
 | 同期は「変更通知 + 再取得」 | リアルタイム同期は Durable Objects の WebSocket で「ルームのデータが変わった」ことだけを通知し、クライアントは再取得する              |
+| 通知は RoomHub が判断       | プッシュ通知の「まとめる / すぐ送る」は RoomHub（Durable Object）の状態と alarm で決める。Queues・Cron は使わない                     |
 | 体感速度                    | チェック操作などは TanStack Query の楽観的更新で即時に反映し、失敗時にロールバックする                                                |
 
 ---
@@ -43,7 +44,8 @@
 ```
 
 - **D1**：すべての永続データ
-- **Durable Object `RoomHub`**：ルームごとに1インスタンス（`idFromName(roomId)`）。接続中の WebSocket を保持し、変更通知をブロードキャストするだけでデータは持たない。WebSocket Hibernation API を使い、待機中の課金を抑える
+- **Durable Object `RoomHub`**：ルームごとに1インスタンス（`idFromName(roomId)`）。接続中の WebSocket を保持し、変更通知をブロードキャストする。WebSocket Hibernation API を使い、待機中の課金を抑える。プッシュ通知のために、直近の操作（§7.4）だけを DO のストレージに持つ
+- **Push サービス**：ブラウザごとの配信サービス（Chrome/Edge 系は FCM、Safari は Apple、Firefox は Mozilla）。RoomHub の alarm から Web Push（VAPID + aes128gcm）で送る
 - wrangler.toml に `durable_objects` バインディング（`ROOM_HUB`）と migration（`new_sqlite_classes`。Workers Free プランでも使える SQLite バックエンド。ストレージ自体は使わない）を追加する
 
 ---
@@ -399,6 +401,25 @@ UPDATE purchase_records SET cancelled_at = :now
 - 部分 UNIQUE INDEX (`list_item_id`) WHERE `cancelled_at IS NULL` — 同時チェックでの重複防止（drizzle の `uniqueIndex().on(...).where(sql\`...\`)` で定義）
 - INDEX (`room_id`, `product_id`, `purchased_at`) — 予測計算・商品詳細の履歴表示用
 
+#### push_subscriptions
+
+2026-10-27 追加（プッシュ通知、§7.4）。端末（ブラウザ）ごとに1行。
+
+| カラム       | 型   | 制約                                    |
+| ------------ | ---- | --------------------------------------- |
+| `id`         | text | PK                                      |
+| `room_id`    | text | NOT NULL                                |
+| `user_id`    | text | NOT NULL                                |
+| `endpoint`   | text | NOT NULL, **UNIQUE**                    |
+| `p256dh`     | text | NOT NULL（ブラウザの公開鍵、base64url） |
+| `auth`       | text | NOT NULL（認証シークレット、base64url） |
+| `created_at` | text | NOT NULL                                |
+| `updated_at` | text | NOT NULL                                |
+
+- INDEX (`room_id`) — 配信時にルームの購読をまとめて読む
+- 保存は `endpoint` での upsert。同じ端末で別のユーザーが購読し直した場合は、そのユーザーの購読に付け替える（1台に届くのは最後に購読したユーザー宛てだけ）
+- 削除は `user_id` と `endpoint` の両方が一致する行だけ（他人の購読は消せない）
+
 ### 6.2 ER 図
 
 ```mermaid
@@ -482,6 +503,63 @@ type PredictionDto = {
 - ドメインイベントは使わず、`apps/web` の DI で shopping のコマンドバスに「成功したらルームへ通知する」ミドルウェア（`notifyRoomChanged`）を差し込み、`RoomHub` の `/notify` を呼ぶ。通知内容は `{ type: "changed", by, at }`（どの範囲が変わったかは送らず、クライアントは買い物関連のクエリをまとめて再取得する）
 - 通知失敗はコマンドの失敗にしない（ログのみ）。次回のフォーカス・再接続時の再取得で回復する
 
+### 7.4 プッシュ通知
+
+2026-10-27 追加（仕様§9 プッシュ通知）。
+
+```text
+端末A          Workers                         RoomHub(DO)                       Push サービス   端末B(SW)
+ │ AddItem ──> │ commit 成功                     │                                    │             │
+ │             │ ── /notify {by, activity} ────> │ WebSocket へ changed を配信       │             │
+ │             │                                 │ 操作を記録 → setAlarm(すぐ / 3分後) │             │
+ │             │                                 │ … alarm()                          │             │
+ │             │                                 │   D1: メンバー・リスト・購読       │             │
+ │             │                                 │ ── POST endpoint (VAPID, aes128gcm) ─> │ ── push ──> │ showNotification
+```
+
+**操作の記録**
+
+- `notifyRoom` ミドルウェアが、コマンドを通知用の操作（`RoomActivity`）に変換して `/notify` に含める（`room-notifier.server.ts` の `toRoomActivity`）
+  - `AddItem` → `added`（商品名）、`UncheckItem` → `added`（itemId）、`CheckItem` → `checked`
+- RoomHub は操作の列・受信者ごとの確認済み seq・各メンバーの最終チェック時刻を DO のストレージ（キー `activity`）に持つ。判断ロジックは純粋関数（`room-activity.ts`）にまとめてユニットテストする
+- VAPID が未設定の環境では記録もしない（DO ストレージへの書き込みを発生させない）
+
+**配信の判断（alarm）**
+
+| 条件                                     | 動作                                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 受信者が直近 10 分以内にチェックしている | すぐ送る（Urgency: high、TTL 15 分）                                                           |
+| それ以外                                 | 最初の追加から 3 分後にまとめて1通（Urgency: normal、TTL 12 時間、Topic で未配達分を置き換え） |
+| まとめ待ちの間に受信者がチェックした     | その時点ですぐ送る                                                                             |
+
+- alarm では、ルーム（メンバー名）を読んだあとに状態を読み直してから進める。D1 を待っている間に記録された操作を取りこぼさないため
+- 送る前に「確認済み」を保存する。送信に失敗して alarm が再実行されても、同じ通知を重ねて送らない（届かないことはあっても重複はしない）
+- 送る時点の「買うもの」に残っている商品だけを文面に入れる。1件も残っていなければ送らない
+- 1時間以上送れずに残った操作は捨てる
+
+**送信（`server/push/web-push.ts`）**
+
+- Node の crypto に依存する `web-push` パッケージは Workers で動かないため、WebCrypto で VAPID（RFC 8292, ES256）と暗号化（RFC 8291 aes128gcm）を実装した。RFC 8291 付録の test vector で検証している
+- VAPID の JWT は 12 時間有効とし、Push サービス（origin）ごとに DO インスタンス内で使い回す
+- 404 / 410 は購読の失効とみなし、`RemovePushSubscription` で削除する
+- `endpoint` はクライアントから受け取るため、既知の Push サービスのホスト（`fcm.googleapis.com`、`updates.push.services.mozilla.com`、`*.push.apple.com`、`*.notify.windows.com`）以外は保存しない（任意の URL にサーバーからリクエストしないため）
+
+**クライアント**
+
+- 設定画面のスイッチで `Notification.requestPermission()` → `pushManager.subscribe()` → `savePushSubscription`。オフは `removePushSubscription` → `unsubscribe()`
+- アプリを開いたとき（`_app` レイアウト）、通知が許可済みなら購読をサーバーへ登録し直す。ブラウザによる購読の更新や、VAPID 鍵の変更（購読を作り直す）に追従するため。Service Worker の `pushsubscriptionchange` は使わない
+- バッジは `navigator.setAppBadge`（アプリを開いているとき、`_app` レイアウトで買うものの件数を反映）と、Service Worker の `push` イベント（payload の `badge`）で更新する
+
+**設定値**
+
+| 変数                | 種類   | 内容                                                   |
+| ------------------- | ------ | ------------------------------------------------------ |
+| `VAPID_PUBLIC_KEY`  | secret | 非圧縮 P-256 公開鍵（base64url）。クライアントにも渡す |
+| `VAPID_PRIVATE_KEY` | secret | P-256 秘密鍵 d（base64url）                            |
+| `VAPID_SUBJECT`     | secret | `mailto:` または `https:` の連絡先                     |
+
+- 3つそろわない環境では、設定画面に通知の項目を出さず、通知も送らない。鍵は `scripts/bin/generate-vapid-keys` で生成する
+
 ---
 
 ## 8. 画面設計
@@ -556,6 +634,16 @@ type PredictionDto = {
 ### 8.6 設定
 
 - ルーム名、メンバー（名前/メールアドレス）
+- 通知：「相手が追加したら通知」のスイッチ（端末ごと、§7.4）。状態に応じて案内を出す
+
+  | 状態                                  | 表示                                       |
+  | ------------------------------------- | ------------------------------------------ |
+  | VAPID 未設定                          | 項目ごと出さない                           |
+  | iPhone/iPad の Safari（ホーム画面外） | ホーム画面に追加したアプリで使える旨の案内 |
+  | 非対応ブラウザ・Service Worker 未登録 | 非対応の案内                               |
+  | 通知がブロックされている              | 端末の設定で許可するよう案内               |
+  | それ以外                              | スイッチ                                   |
+
 - ログアウト
 - ローカル開発（Google 未設定）のときだけ「操作するユーザーを切り替える」を表示する。Cookie `kauka-dev-email` で認証をバイパスしたユーザーを切り替え、1台のPCで夫婦2人分の動作を確認できる（本番では無効）
 
@@ -587,6 +675,7 @@ type PredictionDto = {
   - 画面（HTML）は常にネットワークから取得し、失敗したときだけ `/offline` の案内ページを返す（ログイン状態やリストを古いまま表示しない）
   - `/assets/*`（ハッシュ付きビルド成果物）はキャッシュ優先、アイコン類は stale-while-revalidate
   - API・サーバー関数・WebSocket には関与しない
+  - `push`：payload（`{ title, body, url, badge, tag? }`）を通知として必ず表示し、バッジを更新する。`notificationclick`：開いているアプリを前面に出す（なければ開く）
 - `_headers` で `sw.js` を `no-cache` にし、更新がすぐ反映されるようにする
 - Android Chrome など `beforeinstallprompt` に対応するブラウザでは、設定画面に「ホーム画面に追加」を表示する
 
@@ -602,9 +691,12 @@ packages/
 │   ├── room/
 │   │   ├── public/   @contracts/room-public    # RoomDto, RoomQueryType
 │   │   └── server/   @contracts/room-server    # RoomQueryBus, Context の roomId 解決 I/F
-│   └── shopping/
-│       ├── public/   @contracts/shopping-public  # Category, commands/queries/events/dto/errors (zod)
-│       └── server/   @contracts/shopping-server  # Shopping{Command,Query,Event}Bus
+│   ├── shopping/
+│   │   ├── public/   @contracts/shopping-public  # Category, commands/queries/events/dto/errors (zod)
+│   │   └── server/   @contracts/shopping-server  # Shopping{Command,Query,Event}Bus
+│   └── notification/
+│       ├── public/   @contracts/notification-public  # Save/RemovePushSubscription, ListRoomPushSubscriptions
+│       └── server/   @contracts/notification-server  # Notification{Command,Query}Bus
 └── modules/
     ├── room/
     │   ├── read/{application,model}
@@ -617,6 +709,10 @@ packages/
         │   ├── model/        # computePrediction, read model store I/F
         │   └── application/  # handlers/*, shopping-query-bus-impl.ts
         └── infra/d1   @modules/shopping-infra-d1
+    └── notification/
+        ├── write/{model,application}  # PushSubscription（endpoint の許可ホスト判定）, handlers
+        ├── read/{model,application}
+        └── infra/d1   @modules/notification-infra-d1
 ```
 
 apps/web 側：
@@ -627,14 +723,18 @@ apps/web/src/
 ├── server/
 │   ├── features/shopping/shopping.ts  # createServerFn（コマンド/クエリの公開）
 │   ├── features/room/room.ts          # getMe（ユーザー・ルーム）、開発用のユーザー切替
-│   ├── realtime/room-hub.ts           # Durable Object クラス
+│   ├── features/notification/notification.ts  # getPushConfig, save/removePushSubscription
+│   ├── realtime/room-hub.ts           # Durable Object クラス（WebSocket 配信・プッシュ通知の alarm）
+│   ├── realtime/room-activity.ts      # 通知の「まとめる / すぐ送る」判断と文面（純粋関数）
 │   ├── realtime/room-notifier.server.ts
+│   ├── push/web-push.ts               # VAPID + aes128gcm（WebCrypto）
+│   ├── push/vapid.server.ts           # 環境変数から VAPID 鍵を読む
 │   ├── realtime/room-socket.server.ts # /api/rooms/ws（接続先ルームの解決）
 │   └── di/                            # shopping/room の bus を登録
 └── public/                            # クライアント側
     ├── components/{ui,features/shopping}
-    ├── hooks/                         # use-room-sync, use-shopping-mutations（楽観的更新）
-    └── lib/                           # queries（クエリ定義）, format
+    ├── hooks/                         # use-room-sync, use-shopping-mutations（楽観的更新）, use-push-notification
+    └── lib/                           # queries（クエリ定義）, format, push（購読・バッジ）
 ```
 
 ---

@@ -5,6 +5,7 @@
 // - ビルド成果物（/assets/ 配下、ファイル名にハッシュ付き）は一度取得したら使い回す
 // - アイコンなどの静的ファイルはキャッシュを返しつつ裏で更新する
 // - API・サーバー関数・WebSocket には関与しない
+// - プッシュ通知を表示し、アプリアイコンのバッジ（買うものの件数）を更新する
 
 const VERSION = "v1";
 const STATIC_CACHE = `kauka-static-${VERSION}`;
@@ -117,4 +118,51 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(staleWhileRevalidate(request));
   }
+});
+
+// --- プッシュ通知
+//
+// payload: { title, body, url, badge, tag? }（server/realtime/room-activity.ts の NotificationPayload）
+// 届いた Push は必ず通知として表示する（表示しないと、ブラウザが購読を止めることがある）
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data?.json() ?? {};
+  } catch {
+    // 形式が違っても、何か届いたことだけは知らせる
+  }
+  const title = payload.title || "kauka";
+  const options = {
+    body: payload.body || "買い物リストが更新されました",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    lang: "ja",
+    data: { url: payload.url || "/" },
+    ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
+  };
+
+  const tasks = [self.registration.showNotification(title, options)];
+  if (typeof payload.badge === "number" && "setAppBadge" in self.navigator) {
+    tasks.push(
+      (payload.badge > 0
+        ? self.navigator.setAppBadge(payload.badge)
+        : self.navigator.clearAppBadge()
+      ).catch(() => {}),
+    );
+  }
+  event.waitUntil(Promise.all(tasks));
+});
+
+// 通知をタップしたら、開いているアプリがあれば前面に出し、なければ開く
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const client = clients.find((c) => new URL(c.url).origin === self.location.origin);
+      // 開いている画面はリアルタイム同期で最新になっているので、前面に出すだけでよい
+      return client ? client.focus() : self.clients.openWindow(url);
+    }),
+  );
 });

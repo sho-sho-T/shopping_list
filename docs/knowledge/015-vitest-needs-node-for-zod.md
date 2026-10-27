@@ -4,7 +4,7 @@ tags: [vitest, bun, node, zod, testing]
 title: vitest は Node で実行する（Bun 上では zod が読み込めない）
 created_at: 2026-10-24T00:00:00+09:00
 updated_at: 2026-10-24T00:00:00+09:00
-related_to: []
+related_to: [22]
 ---
 
 # vitest は Node で実行する
