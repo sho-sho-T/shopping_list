@@ -1,6 +1,6 @@
 import { CATEGORIES, CATEGORY_LABELS } from "@contracts/shopping-public";
 import type { Category, ListItemDto } from "@contracts/shopping-public";
-import { Check, Ellipsis, Eraser, ShoppingBasket, ShoppingCart } from "lucide-react";
+import { Check, ChevronDown, Ellipsis, PackageCheck, ShoppingBasket } from "lucide-react";
 
 import { SectionHeading, cardStyle } from "~/public/components/ui/primitives";
 import { css, cx } from "~/styled-system/css";
@@ -208,6 +208,37 @@ function CategoryHeading({ category, count }: { category: Category; count: numbe
   );
 }
 
+/** 表示切替（カテゴリー別 / すべて）に従って項目を並べる */
+function GroupedItems({
+  items,
+  view,
+  onToggle,
+  onOpenMenu,
+}: {
+  items: ListItemDto[];
+  view: ListView;
+  onToggle: (item: ListItemDto) => void;
+  onOpenMenu: (item: ListItemDto) => void;
+}) {
+  if (view === "all") {
+    return <ItemList items={items} onToggle={onToggle} onOpenMenu={onOpenMenu} />;
+  }
+  return (
+    <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
+      {CATEGORIES.map((category: Category) => {
+        const inCategory = items.filter((item) => item.category === category);
+        if (inCategory.length === 0) return null;
+        return (
+          <div key={category}>
+            <CategoryHeading category={category} count={inCategory.length} />
+            <ItemList items={inCategory} onToggle={onToggle} onOpenMenu={onOpenMenu} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function UncheckedSection({
   items,
   view,
@@ -222,71 +253,87 @@ export function UncheckedSection({
   return (
     <section aria-label="買うもの" className={css({ mt: "5" })}>
       <SectionHeading icon={ShoppingBasket} title="買うもの" count={items.length} />
-      {view === "all" ? (
-        <ItemList items={items} onToggle={onToggle} onOpenMenu={onOpenMenu} />
-      ) : (
-        <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
-          {CATEGORIES.map((category: Category) => {
-            const inCategory = items.filter((item) => item.category === category);
-            if (inCategory.length === 0) return null;
-            return (
-              <div key={category}>
-                <CategoryHeading category={category} count={inCategory.length} />
-                <ItemList items={inCategory} onToggle={onToggle} onOpenMenu={onOpenMenu} />
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <GroupedItems items={items} view={view} onToggle={onToggle} onOpenMenu={onOpenMenu} />
     </section>
   );
 }
 
+const byName = (a: ListItemDto, b: ListItemDto) => a.name.localeCompare(b.name, "ja");
+
+/**
+ * 買ったもの。項目はここに残り続け、チェックを外すと「買うもの」に戻る。
+ * 次に必要になったとき探しやすいよう、位置が変わらない名前順にする。
+ */
 export function CheckedSection({
   items,
+  view,
+  open,
+  onOpenChange,
   onToggle,
   onOpenMenu,
-  onClear,
 }: {
   items: ListItemDto[];
+  view: ListView;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onToggle: (item: ListItemDto) => void;
   onOpenMenu: (item: ListItemDto) => void;
-  onClear: () => void;
 }) {
+  const sorted = items.toSorted(byName);
   return (
-    <section aria-label="カートに入れたもの" className={css({ mt: "8" })}>
-      <SectionHeading icon={ShoppingCart} title="カートに入れたもの" count={items.length} muted />
-      <div className={css({ opacity: 0.92 })}>
-        <ItemList items={items} onToggle={onToggle} onOpenMenu={onOpenMenu} />
-      </div>
+    <section aria-label="買ったもの" className={css({ mt: "8" })}>
       <button
         type="button"
-        onClick={onClear}
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
         className={css({
-          mt: "3",
           w: "100%",
-          display: "inline-flex",
+          display: "flex",
           alignItems: "center",
-          justifyContent: "center",
           gap: "2",
-          minH: "48px",
-          borderRadius: "md",
-          border: "1px dashed",
-          borderColor: "border.default",
+          minH: "44px",
+          px: "1",
+          mb: "1",
           bg: "transparent",
+          border: "none",
           color: "text.secondary",
-          fontSize: "sm",
-          fontWeight: "bold",
+          textAlign: "left",
           cursor: "pointer",
-          transitionProperty: "background-color, transform",
-          transitionDuration: "fast",
-          _hover: { bg: "bg.muted" },
-          _active: { transform: "scale(0.98)" },
+          _hover: { color: "text.primary" },
         })}
       >
-        <Eraser size={16} aria-hidden="true" />
-        チェック済みをクリア
+        <PackageCheck size={18} aria-hidden="true" className={css({ color: "text.tertiary" })} />
+        <span className={css({ fontSize: "md", fontWeight: "bold" })}>
+          買ったもの
+          <span
+            className={css({
+              ml: "1.5",
+              color: "text.tertiary",
+              fontVariantNumeric: "tabular-nums",
+            })}
+          >
+            （{items.length}）
+          </span>
+        </span>
+        <ChevronDown
+          size={20}
+          aria-hidden="true"
+          className={css({
+            ml: "auto",
+            color: "text.tertiary",
+            transition: "transform token(durations.normal) token(easings.standard)",
+            transform: open ? "rotate(180deg)" : "none",
+          })}
+        />
       </button>
+      {open && (
+        <div className={css({ animation: "riseIn token(durations.normal) ease-out" })}>
+          <p className={css({ px: "1", mb: "3", fontSize: "xs", color: "text.tertiary" })}>
+            また必要になったら、チェックを外すと買うものに戻ります
+          </p>
+          <GroupedItems items={sorted} view={view} onToggle={onToggle} onOpenMenu={onOpenMenu} />
+        </div>
+      )}
     </section>
   );
 }

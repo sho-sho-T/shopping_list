@@ -1,14 +1,9 @@
 import {
   AddItemInputSchema,
-  GetProductDetailInputSchema,
   ItemIdInputSchema,
-  ListProductsInputSchema,
-  ProductIdInputSchema,
-  SetProductCycleInputSchema,
   ShoppingCommandType,
   ShoppingQueryType,
   UpdateItemInputSchema,
-  UpdateProductInputSchema,
 } from "@contracts/shopping-public";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -25,37 +20,6 @@ export const getShoppingList = createServerFn({ method: "GET" }).handler(
   ),
 );
 
-export const listProducts = createServerFn({ method: "GET" })
-  .inputValidator(ListProductsInputSchema)
-  .handler(
-    queryHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingQueryBus)
-        .execute(
-          { queryType: ShoppingQueryType.ListProducts, includeHidden: data.includeHidden },
-          ctx,
-        ),
-    ),
-  );
-
-export const getProductDetail = createServerFn({ method: "GET" })
-  .inputValidator(GetProductDetailInputSchema)
-  .handler(
-    queryHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingQueryBus)
-        .execute({ queryType: ShoppingQueryType.GetProductDetail, productId: data.productId }, ctx),
-    ),
-  );
-
-export const listPredictions = createServerFn({ method: "GET" }).handler(
-  queryHandler(({ ctx, container }) =>
-    container
-      .resolve(Tokens.shoppingQueryBus)
-      .execute({ queryType: ShoppingQueryType.ListPredictions }, ctx),
-  ),
-);
-
 // --- commands
 
 export const addItem = createServerFn({ method: "POST" })
@@ -65,16 +29,6 @@ export const addItem = createServerFn({ method: "POST" })
       container
         .resolve(Tokens.shoppingCommandBus)
         .execute({ commandType: ShoppingCommandType.AddItem, ...data }, ctx),
-    ),
-  );
-
-export const addProductToList = createServerFn({ method: "POST" })
-  .inputValidator(ProductIdInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.AddProductToList, ...data }, ctx),
     ),
   );
 
@@ -108,14 +62,6 @@ export const removeItem = createServerFn({ method: "POST" })
     ),
   );
 
-export const clearCheckedItems = createServerFn({ method: "POST" }).handler(
-  commandHandler(({ ctx, container }) =>
-    container
-      .resolve(Tokens.shoppingCommandBus)
-      .execute({ commandType: ShoppingCommandType.ClearCheckedItems }, ctx),
-  ),
-);
-
 export const updateItem = createServerFn({ method: "POST" })
   .inputValidator(UpdateItemInputSchema)
   .handler(
@@ -123,55 +69,5 @@ export const updateItem = createServerFn({ method: "POST" })
       container
         .resolve(Tokens.shoppingCommandBus)
         .execute({ commandType: ShoppingCommandType.UpdateItem, ...data }, ctx),
-    ),
-  );
-
-export const updateProduct = createServerFn({ method: "POST" })
-  .inputValidator(UpdateProductInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.UpdateProduct, ...data }, ctx),
-    ),
-  );
-
-export const setProductCycle = createServerFn({ method: "POST" })
-  .inputValidator(SetProductCycleInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.SetProductCycle, ...data }, ctx),
-    ),
-  );
-
-export const hideProduct = createServerFn({ method: "POST" })
-  .inputValidator(ProductIdInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.HideProduct, ...data }, ctx),
-    ),
-  );
-
-export const unhideProduct = createServerFn({ method: "POST" })
-  .inputValidator(ProductIdInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.UnhideProduct, ...data }, ctx),
-    ),
-  );
-
-export const snoozePrediction = createServerFn({ method: "POST" })
-  .inputValidator(ProductIdInputSchema)
-  .handler(
-    commandHandler(({ data, ctx, container }) =>
-      container
-        .resolve(Tokens.shoppingCommandBus)
-        .execute({ commandType: ShoppingCommandType.SnoozePrediction, ...data }, ctx),
     ),
   );

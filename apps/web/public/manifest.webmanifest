@@ -2,7 +2,7 @@
   "id": "/",
   "name": "kauka — ふたりの買い物リスト",
   "short_name": "kauka",
-  "description": "夫婦で共有できる買い物リスト。いつもの商品の買いどきもお知らせします。",
+  "description": "夫婦で共有できる買い物リスト。買ったらチェック、また必要になったらチェックを外すだけ。",
   "lang": "ja",
   "dir": "ltr",
   "start_url": "/",
@@ -13,8 +13,18 @@
   "theme_color": "#f6f7f4",
   "categories": ["shopping", "lifestyle", "productivity"],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icons/maskable-192.png",
       "sizes": "192x192",
@@ -26,22 +36,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "購入予測",
-      "short_name": "購入予測",
-      "description": "そろそろ必要な商品を見る",
-      "url": "/predictions",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "商品管理",
-      "short_name": "商品管理",
-      "description": "いつもの商品を管理する",
-      "url": "/products",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

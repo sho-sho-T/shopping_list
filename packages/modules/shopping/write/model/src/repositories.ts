@@ -17,8 +17,8 @@ export interface ListItemRepository {
   insert(item: ListItem): Promise<boolean>;
   /** 数量・カテゴリー・名前・商品の紐づけの更新（楽観ロック付き） */
   update(item: ListItem): Promise<void>;
-  /** 未チェックの項目のみ削除する。削除できたら true */
-  deleteUnchecked(roomId: string, id: string): Promise<boolean>;
+  /** 項目を削除する（チェック状態は問わない。購入履歴は残す）。削除できたら true */
+  delete(roomId: string, id: string): Promise<boolean>;
   /** チェック済み項目を一括削除する（購入履歴は残す）。削除件数を返す */
   deleteChecked(roomId: string): Promise<number>;
   /**

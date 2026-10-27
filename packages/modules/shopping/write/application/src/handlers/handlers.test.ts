@@ -62,9 +62,9 @@ class InMemoryItems implements ListItemRepository {
   async update(item: ListItem) {
     this.rows.set(item.id, item);
   }
-  async deleteUnchecked(roomId: string, id: string) {
+  async delete(roomId: string, id: string) {
     const item = await this.findById(roomId, id);
-    if (!item || item.status !== "unchecked") return false;
+    if (!item) return false;
     return this.rows.delete(id);
   }
   async deleteChecked(roomId: string) {
@@ -283,13 +283,15 @@ describe("RemoveItem / ClearCheckedItems", () => {
     expect(items.records).toEqual([]);
   });
 
-  test("refuses to remove a checked item", async () => {
-    const { add, run, itemByName } = setup();
+  test("removes a checked item and keeps its purchase", async () => {
+    const { add, run, items, itemByName } = setup();
     await add("牛乳");
     const itemId = itemByName("牛乳").id;
     await run({ commandType: ShoppingCommandType.CheckItem, itemId });
     const result = await run({ commandType: ShoppingCommandType.RemoveItem, itemId });
-    expect(result._unsafeUnwrapErr().tag).toBe("InvalidItemState");
+    expect(result.isOk()).toBe(true);
+    expect(items.rows.size).toBe(0);
+    expect(items.records).toHaveLength(1);
   });
 
   test("clear removes only checked items and keeps purchases", async () => {
