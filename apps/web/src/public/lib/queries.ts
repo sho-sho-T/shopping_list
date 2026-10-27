@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
+import { getPushConfig } from "~/server/features/notification/notification";
 import { getMe } from "~/server/features/room/room";
 import { getShoppingList } from "~/server/features/shopping/shopping";
 
@@ -18,4 +19,11 @@ export const shoppingListQueryOptions = queryOptions({
   queryKey: [...SHOPPING_KEY, "list"],
   queryFn: () => getShoppingList(),
   staleTime,
+});
+
+/** VAPID 公開鍵はデプロイ中に変わらないので取り直さない */
+export const pushConfigQueryOptions = queryOptions({
+  queryKey: ["push-config"],
+  queryFn: () => getPushConfig(),
+  staleTime: Number.POSITIVE_INFINITY,
 });

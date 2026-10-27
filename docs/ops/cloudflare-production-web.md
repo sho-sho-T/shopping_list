@@ -77,6 +77,21 @@ bunx wrangler secret put AUTH_GOOGLE_ID --env production
 bunx wrangler secret put AUTH_GOOGLE_SECRET --env production
 ```
 
+プッシュ通知を使う場合は、VAPID 鍵も登録する（3つそろわない場合、通知機能は無効になる）。
+
+```bash
+cd /workspace
+scripts/bin/generate-vapid-keys   # VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY を出力
+
+cd /workspace/apps/web
+bunx wrangler secret put VAPID_PUBLIC_KEY --env production
+bunx wrangler secret put VAPID_PRIVATE_KEY --env production
+bunx wrangler secret put VAPID_SUBJECT --env production   # mailto:<連絡先> または https://<公開URL>
+```
+
+- 鍵を作り直すと、各端末の購読は次にアプリを開いたときに新しい鍵で作り直される（それまでは通知が届かない）
+- `VAPID_SUBJECT` は Push サービス（Apple など）が必須とする連絡先。`mailto:` か `https:` で始める
+
 ### 3. Google OAuth を本番用に設定する
 
 Google Cloud Console で OAuth Client を開き、Authorized redirect URI に本番 URL を追加する。
@@ -112,6 +127,7 @@ bunx wrangler d1 migrations apply kauka --env production --remote
 - Auth.js: `accounts`, `sessions`, `users`, `verification_tokens`
 - ユーザー・ルーム: `users_app`, `rooms`, `room_members`
 - 買い物: `products`, `list_items`, `purchase_records`
+- 通知: `push_subscriptions`
 
 ### 5. Worker を本番デプロイする
 

@@ -1,5 +1,14 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { ArrowRightLeft, Home, LogOut, Smartphone, UserRound, Wrench } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Bell,
+  BellOff,
+  Home,
+  LogOut,
+  Smartphone,
+  UserRound,
+  Wrench,
+} from "lucide-react";
 
 import {
   FieldLabel,
@@ -8,7 +17,10 @@ import {
   cardStyle,
   secondaryButton,
 } from "~/public/components/ui/primitives";
+import { useToast } from "~/public/components/ui/toast";
 import { useInstallPrompt } from "~/public/hooks/use-install-prompt";
+import { usePushSetting } from "~/public/hooks/use-push-notification";
+import type { PushState } from "~/public/lib/push";
 import { switchDevUser } from "~/server/features/room/room";
 import { css, cx } from "~/styled-system/css";
 
@@ -39,6 +51,105 @@ function Avatar({ index }: { index: number }) {
     >
       <UserRound size={20} strokeWidth={2.25} />
     </span>
+  );
+}
+
+const PUSH_HINTS: Partial<Record<PushState, string>> = {
+  "needs-install":
+    "iPhone・iPad では、Safari の共有メニューから「ホーム画面に追加」したアプリで通知をオンにできます",
+  unsupported: "このブラウザは通知に対応していません",
+  denied: "通知がブロックされています。端末（ブラウザ）の設定で kauka の通知を許可してください",
+};
+
+function NotificationSection() {
+  const push = usePushSetting();
+  const toast = useToast();
+  if (!push.available || push.state === null) return null;
+
+  const on = push.state === "on";
+  const canToggle = push.state === "on" || push.state === "off";
+  const hint = PUSH_HINTS[push.state];
+
+  const toggle = async () => {
+    try {
+      await push.toggle();
+    } catch {
+      toast({ message: "通知の設定を変更できませんでした。時間をおいてお試しください" });
+    }
+  };
+
+  return (
+    <section>
+      <FieldLabel icon={Bell}>通知</FieldLabel>
+      <div className={cardStyle}>
+        <div className={css({ display: "flex", alignItems: "center", gap: "3", p: "4" })}>
+          <span className={css({ flex: "1", minW: "0" })}>
+            <span className={css({ display: "block", fontWeight: "bold" })}>
+              相手が追加したら通知
+            </span>
+            <span className={css({ display: "block", fontSize: "xs", color: "text.tertiary" })}>
+              買い物中ならすぐに、それ以外は数分ぶんをまとめて届きます
+            </span>
+          </span>
+          {canToggle && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-label="相手が追加したら通知"
+              disabled={push.busy}
+              onClick={() => void toggle()}
+              className={css({
+                position: "relative",
+                flexShrink: 0,
+                w: "52px",
+                h: "32px",
+                borderRadius: "full",
+                border: "none",
+                cursor: "pointer",
+                bg: "bg.muted",
+                transition: "background-color 0.2s",
+                _checked: { bg: "bg.primary" },
+                _disabled: { opacity: 0.6, cursor: "wait" },
+                _motionReduce: { transition: "none" },
+              })}
+            >
+              <span
+                aria-hidden="true"
+                className={css({
+                  position: "absolute",
+                  top: "3px",
+                  left: "3px",
+                  w: "26px",
+                  h: "26px",
+                  borderRadius: "full",
+                  bg: "neutral.0",
+                  boxShadow: "0 1px 3px rgba(16, 24, 20, 0.25)",
+                  transition: "transform 0.2s",
+                  "[aria-checked=true] > &": { transform: "translateX(20px)" },
+                  _motionReduce: { transition: "none" },
+                })}
+              />
+            </button>
+          )}
+        </div>
+        {hint && (
+          <p
+            className={css({
+              display: "flex",
+              gap: "2",
+              px: "4",
+              pb: "4",
+              fontSize: "xs",
+              color: "text.secondary",
+            })}
+          >
+            <BellOff size={14} aria-hidden="true" className={css({ flexShrink: 0, mt: "0.5" })} />
+            {hint}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -125,6 +236,8 @@ function SettingsPage() {
             </ul>
           </div>
         </section>
+
+        <NotificationSection />
 
         {install.available && (
           <section>

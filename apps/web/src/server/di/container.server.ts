@@ -3,6 +3,16 @@ import { createPublicContext } from "@contracts/shared-kernel/server";
 import type { Middleware } from "@contracts/shared-kernel/server";
 import type { ShoppingCommand, ShoppingError } from "@contracts/shopping-public";
 import { Container } from "@lib/server-di";
+import {
+  D1NotificationReadModelStore,
+  D1PushSubscriptionRepository,
+} from "@modules/notification-infra-d1";
+import { NotificationQueryBusImpl } from "@modules/notification-read-application";
+import {
+  NotificationCommandBusImpl,
+  RemovePushSubscriptionHandler,
+  SavePushSubscriptionHandler,
+} from "@modules/notification-write-application";
 import { D1RoomReadModelStore } from "@modules/room-infra-d1";
 import { RoomQueryBusImpl } from "@modules/room-read-application";
 import {
@@ -37,7 +47,7 @@ import { ResultAsync } from "neverthrow";
 
 import { getSessionEmail } from "../auth/session.server";
 import { type AppEnv, getCloudflareEnv } from "../platform/cloudflare.server";
-import { notifyRoomChanged } from "../realtime/room-notifier.server";
+import { notifyRoomChanged, toRoomActivity } from "../realtime/room-notifier.server";
 import { Tokens } from "./tokens.server";
 
 const root = new Container();
@@ -74,7 +84,7 @@ root.registerFactory(
       next(command, ctx).andThen(() =>
         ResultAsync.fromSafePromise(
           ctx.kind === "protected"
-            ? notifyRoomChanged(env, ctx.roomId, ctx.userId)
+            ? notifyRoomChanged(env, ctx.roomId, ctx.userId, toRoomActivity(command))
             : Promise.resolve(),
         ),
       );
@@ -86,6 +96,25 @@ root.registerFactory(
 root.registerFactory(
   Tokens.shoppingQueryBus,
   (r) => new ShoppingQueryBusImpl(new D1ShoppingReadModelStore(r.resolve(Tokens.database))),
+  "scoped",
+);
+
+root.registerFactory(
+  Tokens.notificationCommandBus,
+  (r) => {
+    const repo = new D1PushSubscriptionRepository(r.resolve(Tokens.database));
+    const rawBus = new NotificationCommandBusImpl({
+      savePushSubscription: new SavePushSubscriptionHandler(repo),
+      removePushSubscription: new RemovePushSubscriptionHandler(repo),
+    });
+    return withCommandMiddleware(rawBus, [loggingCommandMiddleware()]);
+  },
+  "scoped",
+);
+
+root.registerFactory(
+  Tokens.notificationQueryBus,
+  (r) => new NotificationQueryBusImpl(new D1NotificationReadModelStore(r.resolve(Tokens.database))),
   "scoped",
 );
 
