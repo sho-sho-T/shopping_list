@@ -130,7 +130,3 @@ scripts/bin/register-member --remote "うちの買い物" partner@example.com �
 ```bash
 mise run test:unit -- --filter @modules/shopping-write-model
 ```
-
-## ライセンス
-
-MIT
